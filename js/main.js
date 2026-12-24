@@ -141,18 +141,24 @@ const chs = types.map((t, n) => {
   $('#chapters').append(d); return { t, d, win, vd, on: false };
 });
 sec.frames.style.height = chs.length * 160 + 40 + 'vh';
-/* each clip loads just before its turn and stops when it is out of sight */
+/* one clip runs at a time, and only while the page is not racing past. Clips far away give back their decoder and their download */
+let speed = 0;
 function reel(c, on) {
-  if (on === 'warm') { if (!c.vd.src) { c.vd.poster = c.vd.dataset.poster; c.vd.preload = 'auto'; c.vd.src = c.vd.dataset.src } return }
-  if (on) reel(c, 'warm'); if (c.on === on) return; c.on = on; on && !calm ? c.vd.play().catch(() => { c.on = false }) : c.vd.pause();
+  const v = c.vd;
+  if (on === 'off') { if (c.src) { c.on = c.src = false; v.pause(); v.removeAttribute('src'); v.load() } return }
+  if (!v.poster) v.poster = v.dataset.poster;
+  if (on === 'warm') return;
+  if (on && !c.src && !calm) { c.src = true; v.src = v.dataset.src }
+  if (c.on === on) return; c.on = on; if (!c.src) return; on ? v.play().catch(() => { c.on = false }) : v.pause();
 }
+const rest = () => { if (chs.some(c => c.src)) chs.forEach(c => reel(c, 'off')) };
 let chOn = -1;
 const FULL = () => { const m = small ? 10 : gut * .5; return [m, W - m, small ? 66 : 68, H - m] };
 const cellOf = t => { const g = small ? [.16, .84, .3, .66] : t.grid; return [g[0] * W, g[1] * W, g[2] * H, g[3] * H] };
-function drawFrames(P) {
-  const f = clamp(P) * chs.length, i = Math.min(chs.length - 1, Math.floor(f)), l = f - i, c = chs[i], full = FULL(), cell = cellOf(c.t);
+function drawFrames(pos) {
+  const f = clamp(pos) * chs.length, i = Math.min(chs.length - 1, Math.floor(f)), l = f - i, c = chs[i], full = FULL(), cell = cellOf(c.t);
   if (i !== chOn) { chs.forEach((x, n) => { x.d.classList.toggle('on', n === i); x.d.classList.toggle('under', n === i - 1) }); if (chOn >= 0) S.step(i); chOn = i; if (i) chs[i - 1].win.style.clipPath = clip(full) }
-  chs.forEach((x, n) => reel(x, n === i || (n === i - 1 && l < .5))); chs[i + 1] && reel(chs[i + 1], 'warm');
+  chs.forEach((x, n) => { if (n < i - 1 || n > i + 1) reel(x, 'off'); else if (n === i + 1) reel(x, 'warm'); else if (n !== i || P.open) reel(x, false); else if (l < .04 || speed > 2600) reel(x, false); else if (speed < 1500) reel(x, true) });
   const from = i ? full : small ? [.05 * W, .95 * W, .3 * H, .72 * H] : [.1 * W, .72 * W, .17 * H, .79 * H], k = io(seg(l, 0, .13)), e = io(seg(l, .17, .52));
   setT(...from.map((a, n) => mix(mix(a, cell[n], k), full[n], e)));
   /* the cell opens as a red shutter, then the picture rises inside it */
@@ -194,7 +200,14 @@ function filter(id) {
   document.startViewTransition(go);
 }
 
-/* small loops play under the pointer, or on screen for touch */
+/* small loops play under the pointer. On touch: the first two tiles in view, once the page has come to rest */
+const near = new Set(), running = new Set(); let still = 0;
+function touchLoops(dt) {
+  still = speed > 60 || P.open ? 0 : still + dt; if (!near.size && !running.size) return;
+  const want = still > .25 ? tiles.filter(t => near.has(t.b)).slice(0, 2) : [];
+  for (const t of running) if (!want.includes(t)) { running.delete(t); t.b.classList.remove('live'); const v = $('video', t.im); if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove() } }
+  for (const t of want) if (!running.has(t)) { running.add(t); loop(t.b, t.im, t.f, 1) }
+}
 function loop(host, box, f, on) {
   let v = $('video', box);
   if (on) { if (!v) { v = el('video'); v.muted = v.loop = v.playsInline = true; v.src = f.loop; box.append(v); v.onplaying = () => host.classList.add('live') } v.play().catch(() => {}) }
@@ -204,7 +217,7 @@ if (!touch) {
   tiles.forEach(t => { t.b.onpointerenter = () => { S.hover(); loop(t.b, t.im, t.f, 1) }; t.b.onpointerleave = () => loop(t.b, t.im, t.f, 0) });
   cards.forEach(c => { c.b.onpointerenter = () => { c.hov = 1; S.hover(); loop(c.b, c.b, c.f, 1) }; c.b.onpointerleave = () => { c.hov = 0; loop(c.b, c.b, c.f, 0) } });
 } else if (!calm) {
-  const vis = new IntersectionObserver(es => es.forEach(e => { const t = tiles.find(t => t.b === e.target); loop(t.b, t.im, t.f, e.isIntersecting) }), { threshold: .85 });
+  const vis = new IntersectionObserver(es => es.forEach(e => { e.isIntersecting ? near.add(e.target) : near.delete(e.target) }), { threshold: .85 });
   tiles.forEach(t => vis.observe(t.b));
 }
 
@@ -244,7 +257,7 @@ let now = 0, last = 0, sy = scrollY, hasWarm = 0;
 const at = (r, y) => y >= r.t && y < r.t + r.h;
 function frame(ms) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (ms - last) / 1000 || .016); last = ms; now = ms;
-  const s = scrollY, was = sy; sy += (s - sy) * (calm ? 1 : 1 - Math.exp(-dt * 11)); if (Math.abs(s - sy) < .2) sy = s; S.scroll(sy - was, P.open);
+  const s = scrollY, was = sy; sy += (s - sy) * (calm ? 1 : 1 - Math.exp(-dt * 11)); if (Math.abs(s - sy) < .2) sy = s; speed += (Math.abs(sy - was) / dt - speed) * Math.min(1, dt * 12); S.scroll(sy - was, P.open);
   if (intro < 1) intro = sy > H * .2 ? 1 : Math.min(1, intro + dt / 1.9);
   if (override) Object.assign(T, override);
   const k = 1 - Math.exp(-dt * (override ? 15 : intro < 1 ? 14 : 10)); for (const n in G) G[n] += (T[n] - G[n]) * k;
@@ -260,9 +273,10 @@ function frame(ms) {
   if (sy + H > R.about.t && sy < R.about.t + R.about.h) sec.about.style.setProperty('--p', calm ? 1 : outE(clamp((sy + H - R.about.t - H * .25) / (H * .6))).toFixed(4));
   if (sy + H > R.contact.t) drawContact(dt); else if (!hasWarm && sy + H > R.work.t) { hasWarm = 1; load('flag') }
   if (sy + H * 2.5 > R.frames.t && chs[0]) reel(chs[0], 'warm');
-  if (chOn >= 0 && (P.open || sy > R.frames.t + R.frames.h || sy + H < R.frames.t)) chs.forEach(c => reel(c, false));
+  if (touch) touchLoops(dt);
+  if (P.open || sy >= R.frames.t + R.frames.h - 2 || sy + H < R.frames.t) rest();
   const c = document.body.classList, inE = at(R.edit, sy + 30);
-  lines.classList.toggle('on-red', !override && red); const inC = !small && typeof flag._k === 'number' && at(R.contact, sy + H * .5) && flag.getBoundingClientRect().top < 40; const y = sy + 36 - R.cell.t, onP = !!C.portrait.full && y > R.cell.h * .5 && y < R.cell.h; c.toggle('solid', at(R.work, sy + 60)); c.toggle('light-l', inE || onP); c.toggle('light-r', inE || inC || (small && onP));
+  lines.classList.toggle('on-red', !override && red); const inC = !small && typeof flag._k === 'number' && at(R.contact, sy + H * .5) && flag.getBoundingClientRect().top < 40; const y = sy + 36 - R.cell.t, onP = !!C.portrait.full && y > R.cell.h * .5 && y < R.cell.h; const solid = at(R.work, sy + 60) || (small && sy + 60 > R.about.t); c.toggle('solid', solid); c.toggle('light-l', !solid && (inE || onP)); c.toggle('light-r', !solid && (inE || inC));
 }
 
 /* ---------- player: the grid becomes the frame, its bottom line is the scrubber ---------- */
@@ -281,7 +295,8 @@ const box = r => ({ left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height
 const rectOf = e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } };
 function put(f, from) {
   P.want = 0;   P.f = f; P.r = target(f); const r = P.r; override = { x1: r.x, x2: r.x + r.w, y1: r.y, y2: r.y + r.h };
-  fly.classList.remove('ready'); pim.src = f.poster; vid.src = f.film; seek.value = 0; seek.style.setProperty('--k', '0%');
+  fly.classList.remove('ready'); rest(); $$('.tile video, .card video').forEach(v => { if (v.src) { v.pause(); v.removeAttribute('src'); v.load(); v.remove() } }); $$('.live').forEach(e => e.classList.remove('live'));
+  pim.src = f.thumb; { const big = new Image(); big.src = f.poster; big.decode().then(() => { if (P.f === f) pim.src = f.poster }, () => {}) } vid.preload = 'auto'; vid.src = f.film; seek.value = 0; seek.style.setProperty('--k', '0%');
   $('h2', ptitle).textContent = f.title; $('p', ptitle).textContent = `${f.note}. ${f.excerpt ? 'Excerpt, ' : ''}${time(f.seconds)}`;
   const fl = $('.full', ptitle); /^https?:\/\//.test(f.fullUrl || '') ? fl.href = f.fullUrl : fl.removeAttribute('href');
   Object.assign(fly.style, box(r)); fly.getAnimations().forEach(a => a.cancel());
@@ -290,7 +305,7 @@ function put(f, from) {
 }
 function play(id, from) {
   const f = byId[id]; if (!f || P.open) return; P.open = true; S.open(); P.back = document.activeElement; P.src = from;
-  $$('.live video').forEach(v => v.pause()); P.el.hidden = false; const r = from ? rectOf(from) : { x: W / 2, y: H / 2, w: 2, h: 2 };
+  P.el.hidden = false; const r = from ? rectOf(from) : { x: W / 2, y: H / 2, w: 2, h: 2 };
   document.body.classList.add('playing', 'locked'); $('main').inert = true; lines.classList.add('top'); put(f, r);
   requestAnimationFrame(() => P.el.classList.add('on')); $('.x', P.el).focus({ preventScroll: true });
 }
