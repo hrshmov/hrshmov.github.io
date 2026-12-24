@@ -28,7 +28,7 @@ C.services.forEach(s => { const li = el('li'); li.append(el('b', '', s.title), e
   if (mail) add('Drop a brief on Gmail', () => { const sub = encodeURIComponent('New edit for HRSH.MOV'); touch ? location.href = `mailto:${mail}?subject=${sub}` : window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(mail)}&su=${sub}`, '_blank', 'noopener') }, 1) }
 
 /* ---------- sizes ---------- */
-let W, H, small, gut; const FA = 1177 / 818; /* shape of the cloth frames */
+let W, H, small, gut;
 const sec = { top: $('#top'), frames: $('#frames'), work: $('#work'), edit: $('#edit'), about: $('#about'), contact: $('#contact') };
 const R = {};
 function measure() {
@@ -37,9 +37,7 @@ function measure() {
   for (const k in sec) { const r = sec[k].getBoundingClientRect(); R[k] = { t: r.top + scrollY, h: r.height } }
   const cl = $('#about .cell').getBoundingClientRect(); R.cell = { x: cl.left, w: cl.width, t: cl.top + scrollY, h: cl.height };
   fitName(); fitBig(); fitTitles();
-  { const bt = big.offsetTop, room = small ? bt - $('.ask').offsetHeight - 24 : bt, h = Math.min(room, W * (small ? .96 : .6) / FA);
-    flag.style.height = h + 'px'; flag.style.width = h * FA + 'px'; flag.style.top = bt - h + 'px' }
-  for (const cv of [flag]) { const d = Math.min(devicePixelRatio || 1, 2); cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; cv._d = d; cv._k = '' }
+  for (const cv of [cast]) { const d = Math.min(devicePixelRatio || 1, 2); cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; cv._d = d; cv._k = '' }
 }
 
 /* ---------- lines: one state, eased every frame ---------- */
@@ -80,7 +78,7 @@ const N = Math.min(pool.length, innerWidth <= 760 ? 12 : 20), cards = pool.slice
   return { b, f, ar: clamp(f.ratio, .5625, 1.9), x: Math.cos(a) * r, y, z: Math.sin(a) * r, k: null, hov: 0, h: 0 };
 });
 /* seven cards make the fan; the first one is the big one in the middle */
-[0, 1, 2, 3, 4, 5, 6].forEach((n, i) => { const c = cards[n]; if (c) c.k = [0, -1, 1, -2, 2, -3, 3][i] });
+[0, 1, 2, 3, 4, 5, 6].forEach((n, i) => { const c = cards[n]; if (c) { c.k = [0, -1, 1, -2, 2, -3, 3][i]; if (Math.abs(c.k) % 2) c.b.classList.add('tint') } });
 let rot = 0, vel = .1, intro = calm ? 1 : 0, dragX = null, moved = 0;
 deck.addEventListener('pointerdown', e => { dragX = e.clientX; moved = 0 });
 addEventListener('pointermove', e => { if (dragX === null) return; const d = e.clientX - dragX; dragX = e.clientX; moved += Math.abs(d); if (moved > 6) deck.classList.add('grab'); rot += d * .005; vel = clamp(d * .22, -4, 4) });
@@ -125,60 +123,55 @@ function drawTop(p, dt) {
   else setT(g[0] * W + wob, g[1] * W + wob * .6, g[2] * H - wob * .5, g[3] * H + wob * .5);
 }
 
-/* ---------- chapters: a window onto moving work. It opens from a grid cell over the chapter before it, until it fills the screen ---------- */
-const FR = 26, seqs = {};
-const load = n => seqs[n] ||= Array.from({ length: FR }, (_, i) => { const im = new Image(); im.decoding = 'async'; im.src = `media/seq/${n}/${String(i + 1).padStart(2, '0')}.webp`; return im });
-const flag = $('#flag'), fstage = $('#frames .stage');
-const chs = types.map((t, n) => {
-  const d = el('div', 'ch'), of = films.filter(f => f.type === t.id), main = byId[t.from] || of[0], file = `media/chap/${t.id}${innerWidth <= 760 ? '-tall' : ''}`;
-  const title = c => { const h = el(c ? 'p' : 'h2', 'ttl heavy ' + c); if (c) h.ariaHidden = 'true'; t.title.forEach(w => { const s = el('span'); s.append(el('i', '', w)); h.append(s) }); return h };
-  const win = el('div', 'win'), vd = el('video'); vd.muted = vd.loop = vd.playsInline = true; vd.preload = 'none'; vd.dataset.src = file + '.mp4'; vd.dataset.poster = file + '.jpg'; vd.ariaHidden = 'true'; vd.tabIndex = -1;
-  const open = el('button', 'open'); open.dataset.id = main.id; open.ariaLabel = `Play ${main.title}`;
-  const side = el('div', 'side'), list = el('div', 'list'); [...of].sort((a, b) => !!b.orbit - !!a.orbit).slice(0, 5).forEach(f => { const b = el('button', '', f.title); b.dataset.id = f.id; list.append(b) });
-  const all = el('button', 'all link', `See all ${of.length}`); all.onclick = () => { filter(t.id); sec.work.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }) };
-  side.append(el('p', 'cap', t.note), list, all); win.append(vd, open, title(''), side); if (!n) d.append(title('out')); d.append(win);
-  d.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) play(b.dataset.id, open) });
-  $('#chapters').append(d); return { t, d, win, vd, on: false };
-});
-sec.frames.style.height = chs.length * 160 + 40 + 'vh';
-/* one clip runs at a time, and only while the page is not racing past. Clips far away give back their decoder and their download */
+/* ---------- chapters: cut-outs of real shots, scrubbed by scroll ---------- */
+/* h: height next to the cell. ax/at: this point of the picture sits on that point of the cell. clip: the shot itself ends at the frame edge, so it ends at the cell edge too. low: how far it reaches below the cell */
+const FR = 26, seqs = {}, FIT = {
+  weddings: { h: 1.24, ax: .372, at: .33, clip: 1 }, music: { h: 1.3 }, fashion: { h: 1.32, low: .08, free: 1 }, ads: { h: 1.3, low: .09 },
+  product: { h: 1.26, low: .01 }, podcasts: { h: 1.2, clip: 1 }, reels: { h: 1.42 } };
+const load = n => seqs[n] ||= Array.from({ length: FR }, (_, i) => { const im = new Image(); im.decoding = 'async'; im.src = `media/seq/${n}/${String(i + 1).padStart(2, '0')}.webp`; im.decode().catch(() => {}); return im });
 let speed = 0;
-function reel(c, on) {
-  const v = c.vd;
-  if (on === 'off') { if (c.src) { c.on = c.src = false; v.pause(); v.removeAttribute('src'); v.load() } return }
-  if (!v.poster) v.poster = v.dataset.poster;
-  if (on === 'warm') return;
-  if (on && !c.src && !calm) { c.src = true; v.src = v.dataset.src }
-  if (c.on === on) return; c.on = on; if (!c.src) return; on ? v.play().catch(() => { c.on = false }) : v.pause();
-}
-const rest = () => { if (chs.some(c => c.src)) chs.forEach(c => reel(c, 'off')) };
+const cast = $('#cast'), fstage = $('#frames .stage');
+const pick = (id, type, n) => byId[id] || films.filter(f => f.type === type)[n] || films[0];
+const chs = types.map(t => {
+  const d = el('div', 'ch' + (t.tone === 'red' ? ' red' : '')), of = films.filter(f => f.type === t.id), main = pick(t.from, t.id, 0);
+  const pic = (f, c) => { const b = el('button', 'pic ' + c); b.dataset.id = f.id; b.ariaLabel = `Play ${f.title}`; const im = el('img'); im.loading = 'lazy'; im.src = f.poster; im.alt = ''; b.append(im, el('span', '', f.title)); return b };
+  const h = el('h2', 'ttl'); t.title.forEach(w => { const s = el('span'); s.append(el('i', '', w)); h.append(s) });
+  const list = el('div', 'list'); [...of].sort((a, b) => !!b.orbit - !!a.orbit).slice(0, 6).forEach(f => { const b = el('button', '', f.title); b.dataset.id = f.id; list.append(b) });
+  const open = el('button', 'open'); open.dataset.id = main.id; open.ariaLabel = `Play ${main.title}`;
+  const all = el('button', 'all link', of.length > 1 ? `See all ${of.length}` : 'See it in the index'); all.onclick = () => { filter(t.id); sec.work.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }) };
+  d.append(el('div', 'c'), pic(pick(t.a, t.id, 1), 'a'), pic(pick(t.b, t.id, 2), 'b'), h, el('p', 'cap', t.note), list, open, all);
+  d.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) play(b.dataset.id, b.classList.contains('open') || b.closest('.list') ? d.querySelector('.c') : b) });
+  $('#chapters').append(d); return { t, d };
+});
+sec.frames.style.height = chs.length * 175 + 40 + 'vh';
 let chOn = -1;
-const FULL = () => { const m = small ? 10 : gut * .5; return [m, W - m, small ? 66 : 68, H - m] };
-const cellOf = t => { const g = small ? [.16, .84, .3, .66] : t.grid; return [g[0] * W, g[1] * W, g[2] * H, g[3] * H] };
-function drawFrames(pos) {
-  const f = clamp(pos) * chs.length, i = Math.min(chs.length - 1, Math.floor(f)), l = f - i, c = chs[i], full = FULL(), cell = cellOf(c.t);
-  if (i !== chOn) { chs.forEach((x, n) => { x.d.classList.toggle('on', n === i); x.d.classList.toggle('under', n === i - 1) }); if (chOn >= 0) S.step(i); chOn = i; if (i) chs[i - 1].win.style.clipPath = clip(full) }
-  chs.forEach((x, n) => { if (n < i - 1 || n > i + 1) reel(x, 'off'); else if (n === i + 1) reel(x, 'warm'); else if (n !== i || P.open) reel(x, false); else if (l < .04 || speed > 2600) reel(x, false); else if (speed < 1500) reel(x, true) });
-  const from = i ? full : small ? [.05 * W, .95 * W, .3 * H, .72 * H] : [.1 * W, .72 * W, .17 * H, .79 * H], k = io(seg(l, 0, .13)), e = io(seg(l, .17, .52));
-  setT(...from.map((a, n) => mix(mix(a, cell[n], k), full[n], e)));
-  /* the cell opens as a red shutter, then the picture rises inside it */
-  const g = outE(seg(l, .07, .18)), v = outE(seg(l, .08, .23)), my = (G.y1 + G.y2) / 2;
-  c.win.style.clipPath = clip([G.x1, G.x2, mix(my, G.y1, g), mix(my, G.y2, g)]);
-  c.vd.style.clipPath = `inset(${mix(H, 0, v).toFixed(1)}px 0 0 0)`;
-  c.vd.style.transform = `scale(${(mix(.82, 1, e) + .05 * seg(l, .52, 1)).toFixed(4)})`; c.vd.style.transformOrigin = `${(cell[0] + cell[1]) / 2}px ${(cell[2] + cell[3]) / 2}px`;
-  c.d.style.setProperty('--t', outE(i ? seg(l, .3, .48) : seg(l, .06, .2)).toFixed(3)); c.d.style.setProperty('--s', outE(seg(l, .42, .56)).toFixed(3)); c.d.classList.toggle('open', l > .42);
-  if (i) { const u = chs[i - 1].d.style; u.setProperty('--t', (1 - io(seg(l, 0, .09))).toFixed(3)); u.setProperty('--s', (1 - seg(l, 0, .06)).toFixed(3)) }
+const gridOf = t => small ? [.05, .95, .37, .75] : t.grid;
+function drawFrames(P) {
+  const f = clamp(P) * chs.length, i = Math.min(chs.length - 1, Math.floor(f)), l = f - i, { t, d } = chs[i];
+  if (i !== chOn) { chs.forEach((c, n) => c.d.classList.toggle('on', n === i)); if (chOn >= 0) S.step(); chOn = i; load(t.cast); chs[i + 1] && load(chs[i + 1].t.cast) }
+  const g = gridOf(t), pr = i ? gridOf(chs[i - 1].t) : (small ? [.05, .95, .3, .72] : [.1, .72, .17, .79]), k = io(seg(l, 0, .16)), z = seg(l, .16, 1) * (small ? .008 : .024);
+  setT((mix(pr[0], g[0], k) - z) * W, (mix(pr[1], g[1], k) + z) * W, (mix(pr[2], g[2], k) - z) * H, (mix(pr[3], g[3], k) + z) * H);
+  d.style.setProperty('--g', outE(seg(l, .03, .17)).toFixed(3)); d.style.setProperty('--t', outE(seg(l, .08, .24)).toFixed(3)); d.style.setProperty('--a', io(seg(l, .01, .18)).toFixed(3));
   vars(fstage);
-  return i > 0 || e > .5;
+  const x = cast.getContext('2d'), D = cast._d, im = load(t.cast)[clamp(Math.round(seg(l, .1, .96) * (FR - 1)), 0, FR - 1)], pop = seg(l, .1, .27);
+  x.clearRect(0, 0, cast.width, cast.height);
+  if (im.complete && im.naturalWidth && pop > 0) {
+    const q = FIT[t.cast] || { h: 1.2 }, cw = G.x2 - G.x1, ch = G.y2 - G.y1, e = mix(.2, 1, back(pop)), s = Math.min(ch * (small ? 1 + (q.h - 1) * .55 : q.h) / im.naturalHeight, q.clip ? 9 : cw * (small ? 1.04 : 1.36) / im.naturalWidth) * e * D, w = im.naturalWidth * s, h = im.naturalHeight * s;
+    const base = mix((G.y1 + G.y2) / 2 * D + h / 2, (G.y2 + (q.low || 0) * (small && q.free ? .35 : 1) * ch) * D, clamp(pop * 1.3));
+    x.save(); if (!q.free && pop > .5) { x.beginPath(); x.rect(q.clip ? G.x1 * D : 0, 0, q.clip ? cw * D : cast.width, G.y2 * D); x.clip() }
+    x.globalAlpha = clamp(pop * 5); x.drawImage(im, (G.x1 + cw * (q.at || .5)) * D - w * (q.ax || .5), base - h, w, h); x.restore();
+  }
+  return t.tone === 'red';
 }
-const clip = r => `inset(${r[2].toFixed(1)}px ${(W - r[1]).toFixed(1)}px ${(H - r[3]).toFixed(1)}px ${r[0].toFixed(1)}px)`;
 
-/* long words shrink so a title never leaves the frame */
+/* long words shrink so a title never leaves its cell */
 function fitTitles() {
-  chs.forEach(({ d }) => $$('.ttl', d).forEach(h => {
-    h.style.fontSize = ''; const w = Math.max(...$$('i', h).map(i => { const r = document.createRange(); r.selectNodeContents(i); return r.getBoundingClientRect().width })), room = small ? W - 52 : W * .62;
+  chs.forEach(({ t, d }) => {
+    const h = $('.ttl', d); h.style.fontSize = '';
+    const ws = $$('i', h).map(i => { const r = document.createRange(); r.selectNodeContents(i); return r.getBoundingClientRect().width });
+    const room = small ? W * .6 - gut - 10 : (t.grid[0] - .024) * W - 16 - 22, w = Math.max(...ws);
     if (w > room) h.style.fontSize = parseFloat(getComputedStyle(h).fontSize) * room / w + 'px';
-  }));
+  });
 }
 
 /* ---------- index ---------- */
@@ -244,16 +237,20 @@ function drawEdit(p) {
 const big = $('#big'), let8 = [...C.handle].map(c => { const i = el('i', '', c); big.append(i); return { i, w: 62 } }); let px = -1, py = 0;
 addEventListener('pointermove', e => { px = e.clientX; py = e.clientY }, { passive: true });
 function fitBig() { let8.forEach(l => l.i.style.fontStretch = '62%'); big.style.fontSize = '100px'; const w = let8.reduce((a, l) => a + l.i.getBoundingClientRect().width, 0); big.style.fontSize = (W - 2 * gut) * .8 / w * 100 + 'px'; let8.forEach(l => l.w = 62) }
-let fAcc = 0;
+/* the sky clip plays only while the section is on screen */
+const sky = $('#sky video'); sky.dataset.src = `media/chap/contact${innerWidth <= 760 ? '-tall' : ''}`; let skyOn = 0;
+function drawSky(on) {
+  if (on && !sky.poster) sky.poster = sky.dataset.src + '.jpg';
+  if (on && !calm && !sky.src) sky.src = sky.dataset.src + '.mp4';
+  if (on !== skyOn) { skyOn = on; if (sky.src) on ? sky.play().catch(() => { skyOn = 0 }) : sky.pause() }
+}
 function drawContact(dt) {
   if (!calm) { const r = big.getBoundingClientRect(), near = !touch && py > r.top - 160;
     let8.forEach((l, i) => { const c = r.left + (i + .5) / let8.length * r.width, v = near ? 62 + 58 * Math.exp(-Math.pow((px - c) / (r.width * .13), 2)) : 62 + 26 * Math.pow(Math.max(0, Math.sin(now * .0011 - i * .7)), 3); l.w += (v - l.w) * Math.min(1, dt * 8); l.i.style.fontStretch = l.w.toFixed(1) + '%' }) }
-  const q = load('flag'); fAcc += dt * 11; const n = calm ? 14 : (k => k < FR ? k : 2 * FR - 2 - k)(Math.floor(fAcc) % (2 * FR - 2)), im = q[n];
-  if (flag._k !== n && im.complete && im.naturalWidth) { flag._k = n; const x = flag.getContext('2d'); x.clearRect(0, 0, flag.width, flag.height); x.drawImage(im, 0, 0, flag.width, flag.height) }
 }
 
 /* ---------- frame loop ---------- */
-let now = 0, last = 0, sy = scrollY, hasWarm = 0;
+let now = 0, last = 0, sy = scrollY;
 const at = (r, y) => y >= r.t && y < r.t + r.h;
 function frame(ms) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (ms - last) / 1000 || .016); last = ms; now = ms;
@@ -268,15 +265,14 @@ function frame(ms) {
   else if (at(R.work, mid)) setT(gut * .5, W - gut * .5, -30, H + 30);
   else if (at(R.edit, mid)) { setT(gut * .5, W - gut * .5, H * .48, H + 30); red = true }
   else if (at(R.about, mid)) setT(R.cell.x, R.cell.x + R.cell.w, R.cell.t - s, R.cell.t + R.cell.h - s);
-  else setT(gut * .5, W - gut * .5, flag.offsetTop > 130 && !small ? -30 : flag.getBoundingClientRect().top, big.getBoundingClientRect().top);
+  else { setT(gut * .5, W - gut * .5, -30, big.getBoundingClientRect().top - 10); red = sy + H * .5 > R.contact.t + H * .4 }
   if (sy + H > R.edit.t && sy < R.edit.t + R.edit.h) drawEdit(prog(R.edit));
   if (sy + H > R.about.t && sy < R.about.t + R.about.h) sec.about.style.setProperty('--p', calm ? 1 : outE(clamp((sy + H - R.about.t - H * .25) / (H * .6))).toFixed(4));
-  if (sy + H > R.contact.t) drawContact(dt); else if (!hasWarm && sy + H > R.work.t) { hasWarm = 1; load('flag') }
-  if (sy + H * 2.5 > R.frames.t && chs[0]) reel(chs[0], 'warm');
+  if (sy + H > R.contact.t) drawContact(dt); if (!sky.poster && sy + H * 2.5 > R.contact.t) sky.poster = sky.dataset.src + '.jpg'; drawSky(+(sy + H > R.contact.t && !P.open));
+  if (sy + H * 2.5 > R.frames.t && chs[0]) load(chs[0].t.cast);
   if (touch) touchLoops(dt);
-  if (P.open || sy >= R.frames.t + R.frames.h - 2 || sy + H < R.frames.t) rest();
-  const c = document.body.classList, inE = at(R.edit, sy + 30);
-  lines.classList.toggle('on-red', !override && red); const inC = !small && typeof flag._k === 'number' && at(R.contact, sy + H * .5) && flag.getBoundingClientRect().top < 40; const y = sy + 36 - R.cell.t, onP = !!C.portrait.full && y > R.cell.h * .5 && y < R.cell.h; const solid = at(R.work, sy + 60) || (small && sy + 60 > R.about.t); c.toggle('solid', solid); c.toggle('light-l', !solid && (inE || onP)); c.toggle('light-r', !solid && (inE || inC));
+  const c = document.body.classList, inE = at(R.edit, sy + 30), inF = at(R.frames, sy + 30), rc = inF && chOn >= 0 && chs[chOn].t.tone === 'red';
+  lines.classList.toggle('on-red', !override && red); const inC = !small && sy + 36 > R.contact.t + H * .13; const y = sy + 36 - R.cell.t, onP = !!C.portrait.full && y > R.cell.h * .5 && y < R.cell.h; const solid = at(R.work, sy + 60) || (small && sy + 60 > R.about.t); c.toggle('solid', solid); c.toggle('light-l', !solid && (inE || onP || inF || inC)); c.toggle('light-r', !solid && (inE || inC || rc));
 }
 
 /* ---------- player: the grid becomes the frame, its bottom line is the scrubber ---------- */
@@ -295,7 +291,7 @@ const box = r => ({ left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height
 const rectOf = e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } };
 function put(f, from) {
   P.want = 0;   P.f = f; P.r = target(f); const r = P.r; override = { x1: r.x, x2: r.x + r.w, y1: r.y, y2: r.y + r.h };
-  fly.classList.remove('ready'); rest(); $$('.tile video, .card video').forEach(v => { if (v.src) { v.pause(); v.removeAttribute('src'); v.load(); v.remove() } }); $$('.live').forEach(e => e.classList.remove('live'));
+  fly.classList.remove('ready'); $$('.tile video, .card video').forEach(v => { if (v.src) { v.pause(); v.removeAttribute('src'); v.load(); v.remove() } }); $$('.live').forEach(e => e.classList.remove('live'));
   pim.src = f.thumb; { const big = new Image(); big.src = f.poster; big.decode().then(() => { if (P.f === f) pim.src = f.poster }, () => {}) } vid.preload = 'auto'; vid.src = f.film; seek.value = 0; seek.style.setProperty('--k', '0%');
   $('h2', ptitle).textContent = f.title; $('p', ptitle).textContent = `${f.note}. ${f.excerpt ? 'Excerpt, ' : ''}${time(f.seconds)}`;
   const fl = $('.full', ptitle); /^https?:\/\//.test(f.fullUrl || '') ? fl.href = f.fullUrl : fl.removeAttribute('href');

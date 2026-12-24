@@ -22,34 +22,36 @@ window.SFX = (() => {
   const wake = () => { if (!on) return; start(); if (cx && cx.state !== 'running') cx.resume().catch(() => {}) };
   const ready = () => on && cx && cx.state === 'running';
 
-  function tone(t, f0, f1, len, vol, type = 'sine', pan = 0) {
+  function tone(t, f0, f1, len, vol, type = 'sine', pan = 0, dry = 0) {
     const o = cx.createOscillator(), g = cx.createGain(), p = cx.createStereoPanner(); o.type = type; p.pan.value = pan;
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .002); g.gain.exponentialRampToValueAtTime(.0001, t + len);
-    o.connect(g).connect(p); p.connect(out); p.connect(room); o.start(t); o.stop(t + len + .02);
+    o.connect(g).connect(p); p.connect(out); if (!dry) p.connect(room); o.start(t); o.stop(t + len + .02);
   }
-  function hiss(t, type, f0, f1, len, vol, q = 1, attack = .001, pan0 = 0, pan1 = 0) {
+  function hiss(t, type, f0, f1, len, vol, q = 1, attack = .001, pan0 = 0, pan1 = 0, dry = 0) {
     const s = cx.createBufferSource(), f = cx.createBiquadFilter(), g = cx.createGain(), p = cx.createStereoPanner(); s.buffer = noise; s.loop = true;
     f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + len);
     p.pan.setValueAtTime(pan0, t); p.pan.linearRampToValueAtTime(pan1, t + len);
-    s.connect(f).connect(g).connect(p); p.connect(out); p.connect(room); s.start(t, Math.random() * 1.5); s.stop(t + len + .02);
+    s.connect(f).connect(g).connect(p); p.connect(out); if (!dry) p.connect(room); s.start(t, Math.random() * 1.5); s.stop(t + len + .02);
   }
+  /* a wheel tick: a 4 ms snap of the pawl and a very short knock of the body. Nothing glides, nothing rings */
+  function tick(t, v, k) { hiss(t, 'bandpass', 3400 * k, 3000 * k, .0055, .2 * v, 1.1, .0006, 0, 0, 1); tone(t, 1560 * k, 1500 * k, .009, .034 * v, 'sine', 0, 1); tone(t, 410 * k, 395 * k, .013, .06 * v, 'sine', 0, 1) }
   const play = fn => { if (ready()) fn(cx.currentTime + .004); else if (on && cx) cx.resume().then(() => ready() && fn(cx.currentTime + .004)).catch(() => {}) };
 
   const api = {
     /* camera shutter: crisp first curtain, warm body, softer second curtain */
     click: () => play(t => { const k = rnd(.97, 1.03); hiss(t, 'highpass', 5200, 4200, .009, .3, .7); hiss(t, 'bandpass', 2900 * k, 1900 * k, .02, .62, 1.2); tone(t, 196 * k, 72, .085, .5); tone(t, 880 * k, 520, .014, .12, 'triangle'); hiss(t + .058, 'bandpass', 2100 * k, 1300, .024, .36, 1.4); tone(t + .058, 150, 88, .05, .2) }),
     hover: () => play(t => tone(t, 990, 930, .03, .022, 'sine', rnd(-.2, .2))),
-    /* a new chapter: one soft felt note, a step higher each time */
-    step: (n = 0) => play(t => { const f = [196, 220, 261.6, 293.7, 329.6, 392][n % 6]; tone(t, f, f * .995, .5, .16); tone(t, f * 2, f * 1.99, .22, .045); tone(t, 104, 58, .09, .26) }),
+    /* a new chapter: the same tick as scrolling, one size bigger */
+    step: () => play(t => tick(t, 1.9, .72)),
     open: () => play(t => { hiss(t, 'lowpass', 180, 1500, .42, .3, .5, .28); tone(t + .26, 120, 48, .34, .46); tone(t + .26, 293.7, 293, .7, .06); tone(t + .3, 440, 439, .8, .045); tone(t + .34, 587.3, 586, .9, .03) }),
     close: () => play(t => { hiss(t, 'lowpass', 1300, 160, .32, .26, .5, .03); tone(t + .2, 110, 54, .18, .34); tone(t + .02, 440, 293.7, .24, .035) }),
-    /* scrolling is quiet: one small muted notch per third of a screen, like a jog wheel */
+    /* scrolling: tiny dry ticks, one every so many pixels, like the picker wheel on a phone. No notes, no echo */
     scroll(dy, quiet) {
       if (!ready() || quiet) { acc = 0; return }
-      acc += Math.abs(dy); const gap = innerHeight * .34, t = cx.currentTime;
-      if (acc > gap) { acc %= gap; if (t - lastTick > .12) { lastTick = t; const k = dy > 0 ? 1 : .89; tone(t, 330 * k, 205 * k, .028, .085); tone(t, 1250 * k, 900 * k, .007, .02) } }
+      acc += Math.abs(dy); const t = cx.currentTime, gap = Math.max(96, innerHeight * .13);
+      if (acc > gap) { acc %= gap; if (t - lastTick > .05) { const rush = Math.min(1, Math.max(0, .16 - (t - lastTick)) / .11); lastTick = t; tick(t + .002, 1 - .45 * rush, rnd(.97, 1.03)) } }
     },
     get on() { return on },
     toggle() { on = !on; try { localStorage.setItem(KEY, on ? 'on' : 'off') } catch {} if (on) { wake(); if (cx) out.gain.setTargetAtTime(.75, cx.currentTime, .02); api.click() } else if (cx) out.gain.setTargetAtTime(0, cx.currentTime, .02); watch?.(on) },
