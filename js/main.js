@@ -392,7 +392,7 @@ if (!calm) addEventListener('pointerdown', e => {
 $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => { const t = $(a.getAttribute('href')); if (!t) return; e.preventDefault(); t.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); history.replaceState(null, '', a.getAttribute('href')) }));
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { measure(); if (P.open) { P.r = target(P.f); override = { x1: P.r.x, x2: P.r.x + P.r.w, y1: P.r.y, y2: P.r.y + P.r.h }; Object.assign(fly.style, box(P.r)) } }, 80) });
 measure(); Object.assign(G, { x1: W / 2, x2: W / 2, y1: H / 2, y2: H / 2 });
-const begin = () => { measure(); requestAnimationFrame(frame) };
+const begin = () => { measure(); requestAnimationFrame(ms => { frame(ms); document.body.classList.add('go') }) };
 Promise.race([document.fonts ? document.fonts.load('900 40px Archivo').then(() => document.fonts.ready) : 0, new Promise(r => setTimeout(r, 1500))]).then(begin, begin);
 addEventListener('load', measure); document.fonts?.ready.then(measure);
 new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(measure, 80) }).observe(tilesEl);

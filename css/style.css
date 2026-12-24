@@ -84,6 +84,7 @@ body.playing #nav a{pointer-events:none}
 /* behind the opening: a keyframe graph and a warm light leak */
 #lead{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 #curve{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+body:not(.go) #top .stage>:not(#lead),body:not(.go) #lines,body:not(.go) #curve,body:not(.go) .cph{opacity:0!important}
 #curve .ln{fill:none;stroke:var(--red);stroke-width:2;stroke-dasharray:1;stroke-dashoffset:1;opacity:.72}
 #curve .hd path{fill:none;stroke:var(--ink);stroke-width:1;opacity:.45}
 #curve .hd circle{fill:var(--paper);stroke:var(--ink);stroke-width:1.2;opacity:.7}
