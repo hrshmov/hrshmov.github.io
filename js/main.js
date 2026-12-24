@@ -257,10 +257,10 @@ function frame(ms) {
   else setT(gut * .5, W - gut * .5, flag.offsetTop > 130 && !small ? -30 : flag.getBoundingClientRect().top, big.getBoundingClientRect().top);
   if (sy + H > R.edit.t && sy < R.edit.t + R.edit.h) drawEdit(prog(R.edit));
   if (sy + H > R.about.t && sy < R.about.t + R.about.h) sec.about.style.setProperty('--p', calm ? 1 : outE(clamp((sy + H - R.about.t - H * .25) / (H * .6))).toFixed(4));
-  if (sy + H > R.contact.t) drawContact(dt); else if (!hasWarm && sy + H * 4 > R.contact.t) { hasWarm = 1; load('flag') }
+  if (sy + H > R.contact.t) drawContact(dt); else if (!hasWarm && sy + H > R.work.t) { hasWarm = 1; load('flag') }
   if (sy + H * 2.5 > R.frames.t && chs[0]) load(chs[0].t.cast);
   const c = document.body.classList, inF = at(R.frames, sy + 30), inE = at(R.edit, sy + 30), rc = inF && chOn >= 0 && chs[chOn].t.tone === 'red';
-  lines.classList.toggle('on-red', !override && red); const inC = !small && at(R.contact, sy + H * .5) && flag.getBoundingClientRect().top < 40; c.toggle('light-l', inF || inE); c.toggle('light-r', rc || inE || inC);
+  lines.classList.toggle('on-red', !override && red); const inC = !small && typeof flag._k === 'number' && at(R.contact, sy + H * .5) && flag.getBoundingClientRect().top < 40; c.toggle('light-l', inF || inE); c.toggle('light-r', rc || inE || inC);
 }
 
 /* ---------- player: the grid becomes the frame, its bottom line is the scrubber ---------- */
@@ -278,7 +278,7 @@ function placeUi() {
 const box = r => ({ left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
 const rectOf = e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } };
 function put(f, from) {
-  P.f = f; P.r = target(f); const r = P.r; override = { x1: r.x, x2: r.x + r.w, y1: r.y, y2: r.y + r.h };
+  P.want = 0;   P.f = f; P.r = target(f); const r = P.r; override = { x1: r.x, x2: r.x + r.w, y1: r.y, y2: r.y + r.h };
   fly.classList.remove('ready'); pim.src = f.poster; vid.src = f.film; seek.value = 0; seek.style.setProperty('--k', '0%');
   $('h2', ptitle).textContent = f.title; $('p', ptitle).textContent = `${f.note}. ${f.excerpt ? 'Excerpt, ' : ''}${time(f.seconds)}`;
   const fl = $('.full', ptitle); /^https?:\/\//.test(f.fullUrl || '') ? fl.href = f.fullUrl : fl.removeAttribute('href');
@@ -306,7 +306,7 @@ const sync = () => { $('.pp', bar).textContent = vid.paused ? 'Play' : 'Pause'; 
 vid.onplay = vid.onpause = vid.onvolumechange = sync; vid.onplaying = () => fly.classList.add('ready');
 vid.ontimeupdate = () => { const d = vid.duration || P.f?.seconds || 1, k = vid.currentTime / d; if (!P.drag) { seek.value = k * 1000; seek.style.setProperty('--k', k * 100 + '%') } $('.tc', bar).textContent = `${time(vid.currentTime)} / ${time(d)}` };
 vid.onended = () => step(1);
-seek.oninput = () => { P.drag = true; seek.style.setProperty('--k', seek.value / 10 + '%'); if (vid.duration) vid.currentTime = seek.value / 1000 * vid.duration }; seek.onchange = () => P.drag = false;
+seek.oninput = () => { P.drag = true; seek.style.setProperty('--k', seek.value / 10 + '%'); if (vid.duration) vid.currentTime = seek.value / 1000 * vid.duration; else P.want = seek.value / 1000 }; vid.onloadedmetadata = () => { if (P.want) vid.currentTime = P.want * vid.duration; P.want = 0 }; seek.onchange = () => P.drag = false;
 $('.face', fly).onclick = toggle; $('.pp', bar).onclick = toggle; $('.snd', bar).onclick = () => vid.muted = !vid.muted; $('.next', bar).onclick = () => step(1); $('.prev', bar).onclick = () => step(-1); $('.x', P.el).onclick = close; $('.veil', P.el).onclick = close;
 $('.fs', bar).onclick = () => (vid.requestFullscreen ? vid.requestFullscreen().catch(() => {}) : vid.webkitEnterFullscreen?.());
 addEventListener('keydown', e => { if (!P.open) return; const typing = e.target === seek; if (e.key === 'Escape') close(); else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); toggle() } else if (e.key === 'ArrowRight' && !typing) step(1); else if (e.key === 'ArrowLeft' && !typing) step(-1);
