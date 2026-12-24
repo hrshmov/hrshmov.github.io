@@ -39,7 +39,7 @@ function measure() {
   fitName(); fitBig(); fitTitles();
   { const bt = big.offsetTop, room = small ? bt - $('.ask').offsetHeight - 24 : bt, h = Math.min(room, W * (small ? .96 : .6) / FA);
     flag.style.height = h + 'px'; flag.style.width = h * FA + 'px'; flag.style.top = bt - h + 'px' }
-  for (const cv of [cast, flag]) { const d = Math.min(devicePixelRatio || 1, 2); cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; cv._d = d; cv._k = '' }
+  for (const cv of [flag]) { const d = Math.min(devicePixelRatio || 1, 2); cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; cv._d = d; cv._k = '' }
 }
 
 /* ---------- lines: one state, eased every frame ---------- */
@@ -80,7 +80,7 @@ const N = Math.min(pool.length, innerWidth <= 760 ? 12 : 20), cards = pool.slice
   return { b, f, ar: clamp(f.ratio, .5625, 1.9), x: Math.cos(a) * r, y, z: Math.sin(a) * r, k: null, hov: 0, h: 0 };
 });
 /* seven cards make the fan; the first one is the big one in the middle */
-[0, 1, 2, 3, 4, 5, 6].forEach((n, i) => { const c = cards[n]; if (c) { c.k = [0, -1, 1, -2, 2, -3, 3][i]; if (Math.abs(c.k) % 2) c.b.classList.add('tint') } });
+[0, 1, 2, 3, 4, 5, 6].forEach((n, i) => { const c = cards[n]; if (c) c.k = [0, -1, 1, -2, 2, -3, 3][i] });
 let rot = 0, vel = .1, intro = calm ? 1 : 0, dragX = null, moved = 0;
 deck.addEventListener('pointerdown', e => { dragX = e.clientX; moved = 0 });
 addEventListener('pointermove', e => { if (dragX === null) return; const d = e.clientX - dragX; dragX = e.clientX; moved += Math.abs(d); if (moved > 6) deck.classList.add('grab'); rot += d * .005; vel = clamp(d * .22, -4, 4) });
@@ -125,72 +125,73 @@ function drawTop(p, dt) {
   else setT(g[0] * W + wob, g[1] * W + wob * .6, g[2] * H - wob * .5, g[3] * H + wob * .5);
 }
 
-/* ---------- chapters: cut-outs of real shots, scrubbed by scroll ---------- */
-const FR = 26, LOW = { dancers: .1, chair: .0001, crimson: .08 }, seqs = {};
+/* ---------- chapters: a window onto moving work. It opens from a grid cell over the chapter before it, until it fills the screen ---------- */
+const FR = 26, seqs = {};
 const load = n => seqs[n] ||= Array.from({ length: FR }, (_, i) => { const im = new Image(); im.decoding = 'async'; im.src = `media/seq/${n}/${String(i + 1).padStart(2, '0')}.webp`; return im });
-const cast = $('#cast'), flag = $('#flag'), fstage = $('#frames .stage');
-const pick = (id, type, n) => byId[id] || films.filter(f => f.type === type)[n] || films[0];
-const chs = types.map(t => {
-  const d = el('div', 'ch' + (t.tone === 'red' ? ' red' : '')), of = films.filter(f => f.type === t.id), main = pick(t.from, t.id, 0);
-  const pic = (f, c) => { const b = el('button', 'pic ' + c); b.dataset.id = f.id; b.ariaLabel = `Play ${f.title}`; const im = el('img'); im.loading = 'lazy'; im.src = f.poster; im.alt = ''; b.append(im, el('span', '', f.title)); return b };
-  const h = el('h2', 'ttl'); t.title.forEach(w => { const s = el('span'); s.append(el('i', '', w)); h.append(s) });
-  const list = el('div', 'list'); of.slice(0, 6).forEach(f => { const b = el('button', '', f.title); b.dataset.id = f.id; list.append(b) });
+const flag = $('#flag'), fstage = $('#frames .stage');
+const chs = types.map((t, n) => {
+  const d = el('div', 'ch'), of = films.filter(f => f.type === t.id), main = byId[t.from] || of[0], file = `media/chap/${t.id}${innerWidth <= 760 ? '-tall' : ''}`;
+  const title = c => { const h = el(c ? 'p' : 'h2', 'ttl heavy ' + c); if (c) h.ariaHidden = 'true'; t.title.forEach(w => { const s = el('span'); s.append(el('i', '', w)); h.append(s) }); return h };
+  const win = el('div', 'win'), vd = el('video'); vd.muted = vd.loop = vd.playsInline = true; vd.preload = 'none'; vd.dataset.src = file + '.mp4'; vd.dataset.poster = file + '.jpg'; vd.ariaHidden = 'true'; vd.tabIndex = -1;
   const open = el('button', 'open'); open.dataset.id = main.id; open.ariaLabel = `Play ${main.title}`;
-  const all = el('button', 'all link', of.length > 1 ? `See all ${of.length}` : 'See it in the index'); all.onclick = () => { filter(t.id); sec.work.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }) };
-  d.append(el('div', 'c'), pic(pick(t.a, t.id, 1), 'a'), pic(pick(t.b, t.id, 2), 'b'), h, el('p', 'cap', t.note), list, open, all);
-  d.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) play(b.dataset.id, b.classList.contains('open') || b.closest('.list') ? d.querySelector('.c') : b) });
-  $('#chapters').append(d); return { t, d };
+  const side = el('div', 'side'), list = el('div', 'list'); [...of].sort((a, b) => !!b.orbit - !!a.orbit).slice(0, 5).forEach(f => { const b = el('button', '', f.title); b.dataset.id = f.id; list.append(b) });
+  const all = el('button', 'all link', `See all ${of.length}`); all.onclick = () => { filter(t.id); sec.work.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }) };
+  side.append(el('p', 'cap', t.note), list, all); win.append(vd, open, title(''), side); if (!n) d.append(title('out')); d.append(win);
+  d.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) play(b.dataset.id, open) });
+  $('#chapters').append(d); return { t, d, win, vd, on: false };
 });
-sec.frames.style.height = chs.length * 185 + 40 + 'vh';
-let chOn = -1;
-const gridOf = t => small ? [.05, .95, .37, .75] : t.grid;
-function drawFrames(P) {
-  const f = clamp(P) * chs.length, i = Math.min(chs.length - 1, Math.floor(f)), l = f - i, { t, d } = chs[i];
-  if (i !== chOn) { chs.forEach((c, n) => c.d.classList.toggle('on', n === i)); if (chOn >= 0) S.slide(i > chOn); chOn = i; load(t.cast); chs[i + 1] && load(chs[i + 1].t.cast) }
-  const g = gridOf(t), pr = i ? gridOf(chs[i - 1].t) : (small ? [.05, .95, .3, .72] : [.1, .72, .17, .79]), k = io(seg(l, 0, .16)), z = seg(l, .16, 1) * (small ? .008 : .024);
-  setT((mix(pr[0], g[0], k) - z) * W, (mix(pr[1], g[1], k) + z) * W, (mix(pr[2], g[2], k) - z) * H, (mix(pr[3], g[3], k) + z) * H);
-  d.style.setProperty('--g', outE(seg(l, .03, .17)).toFixed(3)); d.style.setProperty('--t', outE(seg(l, .08, .24)).toFixed(3)); d.style.setProperty('--a', io(seg(l, .01, .18)).toFixed(3));
-  vars(fstage);
-  const x = cast.getContext('2d'), D = cast._d, im = load(t.cast)[clamp(Math.round(seg(l, .1, .96) * (FR - 1)), 0, FR - 1)], pop = seg(l, .1, .27);
-  x.clearRect(0, 0, cast.width, cast.height);
-  if (im.complete && im.naturalWidth && pop > 0) {
-    const cw = G.x2 - G.x1, ch = G.y2 - G.y1, e = mix(.2, 1, back(pop)), s = Math.min(ch * (LOW[t.cast] ? (small ? 1.16 : 1.3) : small ? 1.08 : 1.2) / im.naturalHeight, cw * (small ? 1.04 : 1.3) / im.naturalWidth) * e * D, w = im.naturalWidth * s, h = im.naturalHeight * s;
-    const base = mix((G.y1 + G.y2) / 2 * D + h / 2, (G.y2 + (LOW[t.cast] || 0) * (small ? .35 : 1) * ch) * D, clamp(pop * 1.3));
-    x.save(); if (t.cast === 'poet') { x.beginPath(); x.rect(G.x1 * D, 0, cw * D, cast.height); x.clip() } /* the mic arm ends at the cell edge */
-    x.globalAlpha = clamp(pop * 5); x.drawImage(im, (G.x1 + G.x2) / 2 * D - w / 2, base - h, w, h); x.restore();
-  }
-  return t.tone === 'red';
+sec.frames.style.height = chs.length * 160 + 40 + 'vh';
+/* each clip loads just before its turn and stops when it is out of sight */
+function reel(c, on) {
+  if (on === 'warm') { if (!c.vd.src) { c.vd.poster = c.vd.dataset.poster; c.vd.preload = 'auto'; c.vd.src = c.vd.dataset.src } return }
+  if (on) reel(c, 'warm'); if (c.on === on) return; c.on = on; on && !calm ? c.vd.play().catch(() => { c.on = false }) : c.vd.pause();
 }
+let chOn = -1;
+const FULL = () => { const m = small ? 10 : gut * .5; return [m, W - m, small ? 66 : 68, H - m] };
+const cellOf = t => { const g = small ? [.16, .84, .3, .66] : t.grid; return [g[0] * W, g[1] * W, g[2] * H, g[3] * H] };
+function drawFrames(P) {
+  const f = clamp(P) * chs.length, i = Math.min(chs.length - 1, Math.floor(f)), l = f - i, c = chs[i], full = FULL(), cell = cellOf(c.t);
+  if (i !== chOn) { chs.forEach((x, n) => { x.d.classList.toggle('on', n === i); x.d.classList.toggle('under', n === i - 1) }); if (chOn >= 0) S.step(i); chOn = i; if (i) chs[i - 1].win.style.clipPath = clip(full) }
+  chs.forEach((x, n) => reel(x, n === i || (n === i - 1 && l < .5))); chs[i + 1] && reel(chs[i + 1], 'warm');
+  const from = i ? full : small ? [.05 * W, .95 * W, .3 * H, .72 * H] : [.1 * W, .72 * W, .17 * H, .79 * H], k = io(seg(l, 0, .13)), e = io(seg(l, .17, .52));
+  setT(...from.map((a, n) => mix(mix(a, cell[n], k), full[n], e)));
+  /* the cell opens as a red shutter, then the picture rises inside it */
+  const g = outE(seg(l, .07, .18)), v = outE(seg(l, .08, .23)), my = (G.y1 + G.y2) / 2;
+  c.win.style.clipPath = clip([G.x1, G.x2, mix(my, G.y1, g), mix(my, G.y2, g)]);
+  c.vd.style.clipPath = `inset(${mix(H, 0, v).toFixed(1)}px 0 0 0)`;
+  c.vd.style.transform = `scale(${(mix(.82, 1, e) + .05 * seg(l, .52, 1)).toFixed(4)})`; c.vd.style.transformOrigin = `${(cell[0] + cell[1]) / 2}px ${(cell[2] + cell[3]) / 2}px`;
+  c.d.style.setProperty('--t', outE(i ? seg(l, .3, .48) : seg(l, .06, .2)).toFixed(3)); c.d.style.setProperty('--s', outE(seg(l, .42, .56)).toFixed(3)); c.d.classList.toggle('open', l > .42);
+  if (i) { const u = chs[i - 1].d.style; u.setProperty('--t', (1 - io(seg(l, 0, .09))).toFixed(3)); u.setProperty('--s', (1 - seg(l, 0, .06)).toFixed(3)) }
+  vars(fstage);
+  return i > 0 || e > .5;
+}
+const clip = r => `inset(${r[2].toFixed(1)}px ${(W - r[1]).toFixed(1)}px ${(H - r[3]).toFixed(1)}px ${r[0].toFixed(1)}px)`;
 
-/* long words shrink so a title never leaves its cell */
+/* long words shrink so a title never leaves the frame */
 function fitTitles() {
-  chs.forEach(({ t, d }) => {
-    const h = $('.ttl', d); h.style.fontSize = '';
-    const ws = $$('i', h).map(i => { const r = document.createRange(); r.selectNodeContents(i); return r.getBoundingClientRect().width });
-    const room = small ? W * .6 - gut - 10 : (t.grid[0] - .024) * W - 16 - 22, w = Math.max(...ws);
+  chs.forEach(({ d }) => $$('.ttl', d).forEach(h => {
+    h.style.fontSize = ''; const w = Math.max(...$$('i', h).map(i => { const r = document.createRange(); r.selectNodeContents(i); return r.getBoundingClientRect().width })), room = small ? W - 52 : W * .62;
     if (w > room) h.style.fontSize = parseFloat(getComputedStyle(h).fontSize) * room / w + 'px';
-  });
+  }));
 }
 
 /* ---------- index ---------- */
-const tilesEl = $('#tiles'); let cur = 'all';
+const tilesEl = $('#tiles'); let cur = types[0]?.id;
 const tiles = films.map(f => {
-  const b = el('button', 'tile'); b.dataset.id = f.id; b.style.setProperty('--ar', f.ratio); b.ariaLabel = `Play ${f.title}, ${label[f.type]}`;
-  const im = el('span', 'im'), i = el('img'); i.loading = 'lazy'; i.src = f.poster; i.alt = ''; im.append(i);
+  const b = el('button', 'tile'); b.dataset.id = f.id; const ar = f.ratio < .8 ? .5625 : f.ratio < 1.15 ? 1 : f.ratio < 1.5 ? 1.25 : 1.7778; b.style.setProperty('--ar', ar); b.hidden = f.type !== cur; b.ariaLabel = `Play ${f.title}, ${label[f.type]}`;
+  const im = el('span', 'im'), i = el('img'); i.loading = 'lazy'; i.alt = ''; i.sizes = `(max-width:760px) ${ar < 1 ? 48 : 96}vw, ${ar < 1 ? 20 : 42}vw`; i.srcset = `${f.thumb} ${f.ratio < 1.05 ? 640 : 1000}w, ${f.poster} ${f.ratio < 1.05 ? 1080 : 1920}w`; i.src = f.thumb; if (f.focus) i.style.objectPosition = f.focus; im.append(i);
   const tx = el('span', 'tx'); tx.append(el('b', '', f.title), el('span', '', time(f.seconds))); b.append(im, tx); tilesEl.append(b);
   b.onclick = () => play(f.id, im); return { f, b, im };
 });
 const seen = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && (e.target.classList.add('in'), seen.unobserve(e.target))), { rootMargin: '0px 0px -6% 0px' });
 tiles.forEach(t => seen.observe(t.b));
 const fb = $('#filters');
-[['all', 'Everything', films.length], ...types.map(t => [t.id, t.label, films.filter(f => f.type === t.id).length])].forEach(([id, name, n]) => { const b = el('button', '', name); b.append(el('sup', '', n)); b.dataset.f = id; b.ariaPressed = id === 'all'; b.onclick = () => filter(id); fb.append(b) });
+types.map(t => [t.id, t.label, films.filter(f => f.type === t.id).length]).forEach(([id, name, n]) => { const b = el('button', '', name); b.append(el('sup', '', n)); b.dataset.f = id; b.ariaPressed = id === cur; b.onclick = () => filter(id); fb.append(b) });
 function filter(id) {
   if (id === cur) return; cur = id;
-  const go = () => { tiles.forEach(t => { t.b.hidden = id !== 'all' && t.f.type !== id; if (!t.b.hidden && id !== 'all') t.b.classList.add('in') }); $$('button', fb).forEach(b => b.ariaPressed = b.dataset.f === id); measure() };
-  const near = t => { const r = t.b.getBoundingClientRect(); return !t.b.hidden && r.top < H * 1.2 && r.bottom > -H * .2 };
+  const go = () => { tiles.forEach(t => { t.b.hidden = t.f.type !== id }); $$('button', fb).forEach(b => b.ariaPressed = b.dataset.f === id); measure() };
   if (!document.startViewTransition || calm) return go();
-  tiles.forEach(t => t.b.style.viewTransitionName = near(t) || t.f.type === id ? 't-' + t.f.id : '');
-  document.startViewTransition(go).finished.finally(() => tiles.forEach(t => t.b.style.viewTransitionName = ''));
+  document.startViewTransition(go);
 }
 
 /* small loops play under the pointer, or on screen for touch */
@@ -243,7 +244,7 @@ let now = 0, last = 0, sy = scrollY, hasWarm = 0;
 const at = (r, y) => y >= r.t && y < r.t + r.h;
 function frame(ms) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (ms - last) / 1000 || .016); last = ms; now = ms;
-  const s = scrollY, was = sy; sy += (s - sy) * (calm ? 1 : 1 - Math.exp(-dt * 11)); if (Math.abs(s - sy) < .2) sy = s; S.scroll(sy - was, dt, P.open);
+  const s = scrollY, was = sy; sy += (s - sy) * (calm ? 1 : 1 - Math.exp(-dt * 11)); if (Math.abs(s - sy) < .2) sy = s; S.scroll(sy - was, P.open);
   if (intro < 1) intro = sy > H * .2 ? 1 : Math.min(1, intro + dt / 1.9);
   if (override) Object.assign(T, override);
   const k = 1 - Math.exp(-dt * (override ? 15 : intro < 1 ? 14 : 10)); for (const n in G) G[n] += (T[n] - G[n]) * k;
@@ -258,9 +259,10 @@ function frame(ms) {
   if (sy + H > R.edit.t && sy < R.edit.t + R.edit.h) drawEdit(prog(R.edit));
   if (sy + H > R.about.t && sy < R.about.t + R.about.h) sec.about.style.setProperty('--p', calm ? 1 : outE(clamp((sy + H - R.about.t - H * .25) / (H * .6))).toFixed(4));
   if (sy + H > R.contact.t) drawContact(dt); else if (!hasWarm && sy + H > R.work.t) { hasWarm = 1; load('flag') }
-  if (sy + H * 2.5 > R.frames.t && chs[0]) load(chs[0].t.cast);
-  const c = document.body.classList, inF = at(R.frames, sy + 30), inE = at(R.edit, sy + 30), rc = inF && chOn >= 0 && chs[chOn].t.tone === 'red';
-  lines.classList.toggle('on-red', !override && red); const inC = !small && typeof flag._k === 'number' && at(R.contact, sy + H * .5) && flag.getBoundingClientRect().top < 40; const y = sy + 36 - R.cell.t, onP = !!C.portrait.full && y > R.cell.h * .5 && y < R.cell.h; c.toggle('light-l', inF || inE || onP); c.toggle('light-r', rc || inE || inC || (small && onP));
+  if (sy + H * 2.5 > R.frames.t && chs[0]) reel(chs[0], 'warm');
+  if (chOn >= 0 && (P.open || sy > R.frames.t + R.frames.h || sy + H < R.frames.t)) chs.forEach(c => reel(c, false));
+  const c = document.body.classList, inE = at(R.edit, sy + 30);
+  lines.classList.toggle('on-red', !override && red); const inC = !small && typeof flag._k === 'number' && at(R.contact, sy + H * .5) && flag.getBoundingClientRect().top < 40; const y = sy + 36 - R.cell.t, onP = !!C.portrait.full && y > R.cell.h * .5 && y < R.cell.h; c.toggle('solid', at(R.work, sy + 60)); c.toggle('light-l', inE || onP); c.toggle('light-r', inE || inC || (small && onP));
 }
 
 /* ---------- player: the grid becomes the frame, its bottom line is the scrubber ---------- */
@@ -300,7 +302,7 @@ function close() {
   a.finished.then(() => { if (P.open) return; a.cancel(); P.el.hidden = true; vid.removeAttribute('src'); vid.load(); lines.classList.remove('top') }, () => {});
   document.body.classList.remove('playing', 'locked'); $('main').inert = false; P.back?.focus?.({ preventScroll: true });
 }
-const step = d => { const l = films.filter(f => cur === 'all' ? f.type === P.f.type : f.type === cur), list = l.includes(P.f) ? l : films.filter(f => f.type === P.f.type); put(list[(list.indexOf(P.f) + d + list.length) % list.length], P.r) };
+const step = d => { const list = films.filter(f => f.type === P.f.type); put(list[(list.indexOf(P.f) + d + list.length) % list.length], P.r) };
 const toggle = () => vid.paused ? vid.play().catch(() => {}) : vid.pause();
 const sync = () => { $('.pp', bar).textContent = vid.paused ? 'Play' : 'Pause'; $('.snd', bar).textContent = vid.muted ? 'Sound off' : 'Sound on' };
 vid.onplay = vid.onpause = vid.onvolumechange = sync; vid.onplaying = () => fly.classList.add('ready');

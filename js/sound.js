@@ -2,7 +2,7 @@
    Browsers keep a page silent until the first click, tap or key press. */
 window.SFX = (() => {
   const AC = window.AudioContext || window.webkitAudioContext, KEY = 'hrsh-sound';
-  let on = true, cx = null, out, noise, air, airF, lastTick = 0, acc = 0, hush = false, watch = null;
+  let on = true, cx = null, out, room, noise, lastTick = 0, acc = 0, watch = null;
   try { on = localStorage.getItem(KEY) !== 'off' } catch {}
   const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -14,9 +14,10 @@ window.SFX = (() => {
     out = cx.createGain(); out.gain.value = on ? .75 : 0;
     const lim = cx.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; lim.attack.value = .002; lim.release.value = .16;
     out.connect(lim).connect(cx.destination);
-    // moving air under the scroll
-    const s = cx.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = (n - f) / cx.sampleRate; airF = cx.createBiquadFilter(); airF.type = 'bandpass'; airF.Q.value = .7; airF.frequency.value = 260;
-    air = cx.createGain(); air.gain.value = 0; s.connect(airF).connect(air).connect(out); s.start();
+    // a small, soft room, so the sounds sit in a space instead of on the glass
+    const rn = cx.sampleRate * .42 | 0, ir = cx.createBuffer(2, rn, cx.sampleRate);
+    for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let y = 0; for (let i = 0; i < rn; i++) { const k = i / rn, a = .5 - .44 * k; y += a * ((Math.random() * 2 - 1) - y); q[i] = y * Math.pow(1 - k, 3.2) } }
+    const cv = cx.createConvolver(), wet = cx.createGain(); cv.buffer = ir; wet.gain.value = .3; room = cx.createGain(); room.connect(cv).connect(wet).connect(out);
   }
   const wake = () => { if (!on) return; start(); if (cx && cx.state !== 'running') cx.resume().catch(() => {}) };
   const ready = () => on && cx && cx.state === 'running';
@@ -25,38 +26,31 @@ window.SFX = (() => {
     const o = cx.createOscillator(), g = cx.createGain(), p = cx.createStereoPanner(); o.type = type; p.pan.value = pan;
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .002); g.gain.exponentialRampToValueAtTime(.0001, t + len);
-    o.connect(g).connect(p).connect(out); o.start(t); o.stop(t + len + .02);
+    o.connect(g).connect(p); p.connect(out); p.connect(room); o.start(t); o.stop(t + len + .02);
   }
   function hiss(t, type, f0, f1, len, vol, q = 1, attack = .001, pan0 = 0, pan1 = 0) {
     const s = cx.createBufferSource(), f = cx.createBiquadFilter(), g = cx.createGain(), p = cx.createStereoPanner(); s.buffer = noise; s.loop = true;
     f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + len);
     p.pan.setValueAtTime(pan0, t); p.pan.linearRampToValueAtTime(pan1, t + len);
-    s.connect(f).connect(g).connect(p).connect(out); s.start(t, Math.random() * 1.5); s.stop(t + len + .02);
+    s.connect(f).connect(g).connect(p); p.connect(out); p.connect(room); s.start(t, Math.random() * 1.5); s.stop(t + len + .02);
   }
   const play = fn => { if (ready()) fn(cx.currentTime + .004); else if (on && cx) cx.resume().then(() => ready() && fn(cx.currentTime + .004)).catch(() => {}) };
 
   const api = {
-    /* camera shutter: open, close, a little body */
-    click: () => play(t => { hiss(t, 'bandpass', 3400, 2300, .022, .75, 1.1); tone(t, 210, 84, .075, .42); hiss(t + .052, 'bandpass', 2300, 1500, .026, .42, 1.3); tone(t + .052, 1180, 720, .02, .06, 'triangle') }),
-    hover: () => play(t => tone(t, 1560, 1240, .026, .035, 'sine', rnd(-.25, .25))),
-    /* a film perforation passing the gate */
-    tick: (v = .5, down = true) => play(t => { const f = (down ? 1 : 1.12) * rnd(.97, 1.03); hiss(t, 'bandpass', 2700 * f, 1900 * f, .014, .2 + .16 * v, 2.2); tone(t, 620 * f, 410 * f, .032, .09 + .07 * v, 'triangle') }),
-    /* the grid sliding to a new layout */
-    slide: (down = true) => play(t => { const d = down ? 1 : -1; hiss(t, 'bandpass', 340, 1900, .46, .3, .9, .2, -.5 * d, .5 * d); tone(t + .2, 118, 52, .3, .34) }),
-    open: () => play(t => { hiss(t, 'bandpass', 260, 3000, .52, .34, .8, .32); tone(t + .3, 150, 46, .42, .42); tone(t + .3, 587, 586, .7, .045); tone(t + .34, 880, 879, .8, .03) }),
-    close: () => play(t => { hiss(t, 'bandpass', 2400, 240, .4, .28, .8, .05); tone(t + .26, 96, 50, .2, .26) }),
-    /* called every frame with the eased scroll position */
-    scroll(dy, dt, quiet) {
-      if (!ready()) { acc = 0; return }
-      const v = quiet ? 0 : Math.min(1, Math.abs(dy) / Math.max(dt, .008) / 4200), t = cx.currentTime;
-      air.gain.setTargetAtTime(v < .012 ? 0 : Math.pow(v, 1.3) * .32, t, .07); airF.frequency.setTargetAtTime(240 + v * 1150, t, .09);
-      if (quiet) return; acc += Math.abs(dy);
-      if (acc > 86) { acc %= 86; if (t - lastTick > .055) { lastTick = t; api.tick(v, dy > 0) } }
+    /* camera shutter: crisp first curtain, warm body, softer second curtain */
+    click: () => play(t => { const k = rnd(.97, 1.03); hiss(t, 'highpass', 5200, 4200, .009, .3, .7); hiss(t, 'bandpass', 2900 * k, 1900 * k, .02, .62, 1.2); tone(t, 196 * k, 72, .085, .5); tone(t, 880 * k, 520, .014, .12, 'triangle'); hiss(t + .058, 'bandpass', 2100 * k, 1300, .024, .36, 1.4); tone(t + .058, 150, 88, .05, .2) }),
+    hover: () => play(t => tone(t, 990, 930, .03, .022, 'sine', rnd(-.2, .2))),
+    /* a new chapter: one soft felt note, a step higher each time */
+    step: (n = 0) => play(t => { const f = [196, 220, 261.6, 293.7, 329.6, 392][n % 6]; tone(t, f, f * .995, .5, .16); tone(t, f * 2, f * 1.99, .22, .045); tone(t, 104, 58, .09, .26) }),
+    open: () => play(t => { hiss(t, 'lowpass', 180, 1500, .42, .3, .5, .28); tone(t + .26, 120, 48, .34, .46); tone(t + .26, 293.7, 293, .7, .06); tone(t + .3, 440, 439, .8, .045); tone(t + .34, 587.3, 586, .9, .03) }),
+    close: () => play(t => { hiss(t, 'lowpass', 1300, 160, .32, .26, .5, .03); tone(t + .2, 110, 54, .18, .34); tone(t + .02, 440, 293.7, .24, .035) }),
+    /* scrolling is quiet: one small muted notch per third of a screen, like a jog wheel */
+    scroll(dy, quiet) {
+      if (!ready() || quiet) { acc = 0; return }
+      acc += Math.abs(dy); const gap = innerHeight * .34, t = cx.currentTime;
+      if (acc > gap) { acc %= gap; if (t - lastTick > .12) { lastTick = t; const k = dy > 0 ? 1 : .89; tone(t, 330 * k, 205 * k, .028, .085); tone(t, 1250 * k, 900 * k, .007, .02) } }
     },
-    /* off while a film has the speakers */
-    hush(h) { hush = h; if (h && ready()) air.gain.setTargetAtTime(0, cx.currentTime, .04) },
-    get hushed() { return hush },
     get on() { return on },
     toggle() { on = !on; try { localStorage.setItem(KEY, on ? 'on' : 'off') } catch {} if (on) { wake(); if (cx) out.gain.setTargetAtTime(.75, cx.currentTime, .02); api.click() } else if (cx) out.gain.setTargetAtTime(0, cx.currentTime, .02); watch?.(on) },
     onchange(f) { watch = f }
