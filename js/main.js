@@ -18,7 +18,7 @@ const types = C.types.filter(t => films.some(f => f.type === t.id));
 /* ---------- text from content.js ---------- */
 $$('[data-t]').forEach(e => { const v = e.dataset.t.split('.').reduce((o, k) => o?.[k], C); if (v) e.textContent = v; else e.remove() });
 document.title = `${C.handle} | ${C.name.join(' ').toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase())}, video editor`;
-const me = $('.me'); me.src = C.portrait.src; me.alt = C.portrait.alt; if (C.portrait.line) $('#about').style.setProperty('--hand', C.portrait.line);
+const me = $('.me'); me.src = C.portrait.src; me.alt = C.portrait.alt; $('#about').classList.toggle('photo', !!C.portrait.full); if (C.portrait.line) $('#about').style.setProperty('--hand', C.portrait.line);
 C.services.forEach(s => { const li = el('li'); li.append(el('b', '', s.title), el('span', '', s.text)); $('#services').append(li) });
 { const w = $('#ways'), c = C.contact, plain = v => /^~/.test(v || '') ? atob(v.slice(1).split('').reverse().join('')) : v || '';
   const add = (txt, href, alt) => { const b = el(typeof href === 'string' ? 'a' : 'button', 'btn' + (alt ? ' alt' : ''), txt); if (typeof href === 'string') { b.href = href; b.target = '_blank'; b.rel = 'noopener' } else b.onclick = href; w.append(b) };
@@ -260,7 +260,7 @@ function frame(ms) {
   if (sy + H > R.contact.t) drawContact(dt); else if (!hasWarm && sy + H > R.work.t) { hasWarm = 1; load('flag') }
   if (sy + H * 2.5 > R.frames.t && chs[0]) load(chs[0].t.cast);
   const c = document.body.classList, inF = at(R.frames, sy + 30), inE = at(R.edit, sy + 30), rc = inF && chOn >= 0 && chs[chOn].t.tone === 'red';
-  lines.classList.toggle('on-red', !override && red); const inC = !small && typeof flag._k === 'number' && at(R.contact, sy + H * .5) && flag.getBoundingClientRect().top < 40; c.toggle('light-l', inF || inE); c.toggle('light-r', rc || inE || inC);
+  lines.classList.toggle('on-red', !override && red); const inC = !small && typeof flag._k === 'number' && at(R.contact, sy + H * .5) && flag.getBoundingClientRect().top < 40; const y = sy + 36 - R.cell.t, onP = !!C.portrait.full && y > R.cell.h * .5 && y < R.cell.h; c.toggle('light-l', inF || inE || onP); c.toggle('light-r', rc || inE || inC || (small && onP));
 }
 
 /* ---------- player: the grid becomes the frame, its bottom line is the scrubber ---------- */

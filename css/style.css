@@ -165,6 +165,12 @@ body.playing #nav a{pointer-events:none}
 #services b{display:block;font-weight:700;font-size:17px}
 #services span{display:block;font-size:15px;line-height:1.38;opacity:.82}
 
+/* a whole photo instead of a cut-out: fills the left side, opens from the bottom and settles from a slow zoom */
+#about.photo .cell,#about.photo .me{left:0;top:0;bottom:auto;width:calc(var(--gut) + var(--cw));height:100%}
+#about.photo .cell{background:none}
+#about.photo .me{object-fit:cover;object-position:62% 50%;transform:scale(calc(1.22 - var(--p,0)*.22));transform-origin:34% 28%;clip-path:inset(calc((1 - var(--p,0))*70%) 0 0 0)}
+#about.photo .rail{display:none}
+
 /* contact */
 #contact{position:relative;min-height:100vh;min-height:100svh;overflow:clip;background:var(--paper);z-index:1;display:flex;flex-direction:column;justify-content:space-between}
 .ask{padding:clamp(92px,13vh,150px) var(--gut) 0;position:relative;z-index:3;max-width:760px}
@@ -234,6 +240,9 @@ footer{display:flex;justify-content:space-between;gap:20px;padding:14px var(--gu
   #about .me{top:96px}
   #about .rail{top:calc(96px + var(--h)*var(--hand,.587))}
   .bio{margin-left:0;padding:calc(96px + var(--h) + 0px) var(--gut) 70px;min-height:0}
+  #about.photo{--h:min(150vw,86vh)}
+  #about.photo .cell,#about.photo .me{width:100%;height:var(--h);top:0}
+  #about.photo .bio{padding-top:var(--h)}
   .bio h2{font-size:19vw;background:var(--paper);padding-top:26px;margin:0 calc(-1*var(--gut));padding-inline:var(--gut);position:relative;z-index:2;border-top:1px dashed var(--line)}
   #big{margin-top:290px}
   #services{min-height:0;padding:0}
