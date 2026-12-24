@@ -36,7 +36,7 @@ function measure() {
   gut = parseFloat(getComputedStyle($('#nav')).paddingLeft);
   for (const k in sec) { const r = sec[k].getBoundingClientRect(); R[k] = { t: r.top + scrollY, h: r.height } }
   const cl = $('#about .cell').getBoundingClientRect(); R.cell = { x: cl.left, w: cl.width, t: cl.top + scrollY, h: cl.height };
-  fitName(); fitBig(); fitTitles(); fitGag(); chs.forEach(c => c.L = c.track.offsetHeight * 114 / 64 * 12);
+  fitName(); fitBig(); fitTitles(); fitGag(); fitCurve(); chs.forEach(c => c.L = c.track.offsetHeight * 114 / 64 * 12);
 }
 
 /* ---------- lines: one state, eased every frame ---------- */
@@ -120,13 +120,35 @@ function drawTop(p, dt, q) {
   const g = A.map((a, i) => mix(a, B[i], m)), wob = calm ? 0 : Math.sin(now * .0006) * 4;
   if (intro < 1 && !calm) { const k = outE(clamp(intro * 1.6)); setT(mix(.5, g[0], k) * W, mix(.5, g[1], k) * W, mix(.5, g[2], k) * H, mix(.5, g[3], k) * H) }
   else setT(g[0] * W + wob, g[1] * W + wob * .6, g[2] * H - wob * .5, g[3] * H + wob * .5);
-  const lo = 1 - seg(p, .04, .2), li = calm ? 1 : outE(clamp(intro * 1.3)); lead.style.visibility = lo ? 'visible' : 'hidden';
-  if (lo) { const z = Math.min(W * (small ? 1.02 : .62), H * .86) / 1000; dial.style.opacity = lo * li; dial.style.transform = `translate3d(${cx - 500}px,${cy - 500}px,0) scale(${(z * mix(.55, 1, li) * mix(1.25, 1, lo)).toFixed(4)})`; lead.style.opacity = lo }
+  drawCurve(1 - seg(p, .04, .2), dt);
   return drawGag(q);
 }
 
+/* ---------- behind the name: a keyframe graph, the way an edit is eased. The playhead runs along it and every keyframe answers ---------- */
+const lead = $('#lead'), curve = $('#curve'), cph = $('.cph', lead), KEYS = [[-.02, .78], [.14, .78], [.33, .2], [.6, .74], [.83, .19], [1.02, .19]]; let kf = [], line = [], head = 0, drawn = -1;
+function fitCurve() {
+  const P = KEYS.map(([x, y]) => [x * W, (small ? .1 + y * .82 : y) * H]), n = v => v.toFixed(1); let d = `M${n(P[0][0])} ${n(P[0][1])}`, h = '', k = ''; line = [];
+  for (let i = 1; i < P.length; i++) {
+    const [a, b] = P[i - 1], [x, y] = P[i], c = (x - a) * .52; d += `C${n(a + c)} ${n(b)} ${n(x - c)} ${n(y)} ${n(x)} ${n(y)}`;
+    for (let s = 0; s < 40; s++) { const u = s / 40, w = 1 - u; line.push([w * w * w * a + 3 * w * w * u * (a + c) + 3 * w * u * u * (x - c) + u * u * u * x, (w * w * w + 3 * w * w * u) * b + (3 * w * u * u + u * u * u) * y]) }
+  }
+  P.slice(1, -1).forEach(([x, y], i) => {
+    const l = i ? (x - P[i][0]) * .52 : 0, r = i < 3 ? (P[i + 2][0] - x) * .52 : 0, dot = v => `<circle cx="${n(v)}" cy="${n(y)}" r="4"/>`;
+    h += `<path d="M${n(x - l)} ${n(y)}H${n(x + r)}"/>` + (l ? dot(x - l) : '') + (r ? dot(x + r) : ''); k += `<g transform="translate(${n(x)} ${n(y)})"><rect x="-6" y="-6" width="12" height="12"/></g>`;
+  });
+  curve.setAttribute('viewBox', `0 0 ${W} ${H}`); curve.innerHTML = `<g class="hd">${h}</g><path class="ln" pathLength="1" d="${d}"/>${k}`; kf = $$('rect', curve).map((e, i) => ({ e, x: P[i + 1][0], a: intro < 1 ? -1 : 0 })); drawn = -1;
+}
+function drawCurve(o, dt) {
+  lead.style.visibility = o ? 'visible' : 'hidden'; if (!o) return; lead.style.opacity = o;
+  const k = calm ? 1 : io(clamp(intro * 1.15)); if (drawn !== k) { drawn = k; $('.ln', curve).style.strokeDashoffset = 1 - k; $('.hd', curve).style.opacity = seg(k, .7, 1) }
+  head = calm ? W * .6 : intro < 1 ? k * W : head + dt * W / 8; if (head > W * 1.06) head = -W * .06;
+  let i = 0; while (i < line.length - 2 && line[i + 1][0] < head) i++; const a = line[i], b = line[i + 1], y = mix(a[1], b[1], clamp((head - a[0]) / Math.max(1, b[0] - a[0])));
+  cph.style.transform = `translate3d(${head.toFixed(1)}px,0,0)`; cph.firstChild.style.transform = `translate3d(0,${y.toFixed(1)}px,0)`;
+  kf.forEach(q => { const hit = Math.max(0, 1 - Math.abs(head - q.x) / (W * .035)); q.a += ((k < 1 && head < q.x ? -1 : hit) - q.a) * Math.min(1, dt * 9); q.e.style.transform = `rotate(45deg) scale(${Math.max(0, 1 + q.a * .9).toFixed(3)})` });
+}
+
 /* ---------- after the opening: the export that never ends. Its bar floods the screen and becomes the first cell ---------- */
-const lead = $('#lead'), dial = $('.dial', lead), gagEl = $('#gag'), flood = $('#flood'), GAG = (C.gag || []).filter(g => g.file); let gagOn = -1;
+const gagEl = $('#gag'), flood = $('#flood'), GAG = (C.gag || []).filter(g => g.file); let gagOn = -1;
 const gn = GAG.map(g => { const e = el('p', 'heavy', g.file); $('.names', gagEl).append(e); return e }), go = GAG.slice(0, -1).map(g => { const e = el('li', '', g.file); $('.old', gagEl).append(e); return e });
 function fitGag() { const b = small ? .9 : .68; gn.forEach(e => { e.style.fontSize = '100px'; const r = document.createRange(); r.selectNodeContents(e); e.style.fontSize = Math.min((W * b - (small ? 24 : 56)) / Math.max(1, r.getBoundingClientRect().width) * 100, H * (small ? .2 : .27)) + 'px' }) }
 function drawGag(q) {
@@ -261,7 +283,7 @@ function drawEdit(p) {
 /* ---------- contact: letters lean toward the pointer ---------- */
 const big = $('#big'), let8 = [...C.handle].map(c => { const i = el('i', '', c); big.append(i); return { i, w: 62 } }); let px = -1, py = 0;
 addEventListener('pointermove', e => { px = e.clientX; py = e.clientY }, { passive: true });
-function fitBig() { let8.forEach(l => l.i.style.fontStretch = '62%'); big.style.fontSize = '100px'; const w = let8.reduce((a, l) => a + l.i.getBoundingClientRect().width, 0); big.style.fontSize = big.clientWidth * .82 / w * 100 + 'px'; let8.forEach(l => l.w = 62) }
+function fitBig() { let8.forEach(l => l.i.style.fontStretch = '62%'); big.style.fontSize = '100px'; const w = let8.reduce((a, l) => a + l.i.getBoundingClientRect().width, 0); big.style.fontSize = (W - 2 * gut) * .8 / w * 100 + 'px'; sec.contact.style.setProperty('--bh', big.offsetHeight + $('footer').offsetHeight - 1 + 'px'); let8.forEach(l => l.w = 62) }
 /* the sky clip plays only while the section is on screen */
 const sky = $('#sky video'); sky.dataset.src = `media/chap/contact${innerWidth <= 760 ? '-tall' : ''}`; let skyOn = 0;
 function drawSky(on) {
@@ -270,6 +292,7 @@ function drawSky(on) {
   if (on !== skyOn) { skyOn = on; if (sky.src) on ? sky.play().catch(() => { skyOn = 0 }) : sky.pause() }
 }
 function drawContact(dt) {
+  { const r = big.getBoundingClientRect(), k = calm ? 1 : clamp((H - r.top) / (r.height + 60) * 1.25 - .15); let8.forEach((l, i) => l.i.style.transform = `translate3d(0,${((1 - outE(clamp(k * 1.7 - i * .1))) * 104).toFixed(1)}%,0)`) }
   if (!calm) { const r = big.getBoundingClientRect(), near = !touch && py > r.top - 160;
     let8.forEach((l, i) => { const c = r.left + (i + .5) / let8.length * r.width, v = near ? 62 + 58 * Math.exp(-Math.pow((px - c) / (r.width * .13), 2)) : 62 + 26 * Math.pow(Math.max(0, Math.sin(now * .0011 - i * .7)), 3); l.w += (v - l.w) * Math.min(1, dt * 8); l.i.style.fontStretch = l.w.toFixed(1) + '%' }) }
 }
@@ -293,7 +316,7 @@ function frame(ms) {
   else if (at(R.edit, mid)) { setT(gut * .5, W - gut * .5, H * .48, H + 30); red = true }
   else if (at(R.about, mid) && C.portrait.full) { setT(gut * .5, W - gut * .5, R.about.t - s, R.contact.t - s); red = true }
   else if (at(R.about, mid)) setT(R.cell.x, R.cell.x + R.cell.w, R.cell.t - s, R.cell.t + R.cell.h - s);
-  else { setT(gut * .5, W - gut * .5, -30, big.getBoundingClientRect().top - 10); red = sy + H * .5 > R.contact.t + H * .4 }
+  else setT(gut * .5, W - gut * .5, -30, big.getBoundingClientRect().top);
   if (sy + H > R.edit.t && sy < R.edit.t + R.edit.h) drawEdit(prog(R.edit));
   if (sy + H > R.about.t && sy < R.about.t + R.about.h) sec.about.style.setProperty('--p', calm ? 1 : outE(clamp((sy + H - R.about.t - H * .25) / (H * .6))).toFixed(4));
   if (sy + H > R.contact.t) drawContact(dt); if (!sky.poster && sy + H * 2.5 > R.contact.t) sky.poster = sky.dataset.src + '.jpg'; drawSky(+(sy + H > R.contact.t && !P.open));
@@ -301,7 +324,7 @@ function frame(ms) {
   monitor(!inTop && !P.open && sy < R.frames.t + R.frames.h ? chs[chOn] : null);
   if (touch) touchLoops(dt);
   const c = document.body.classList, inE = at(R.edit, sy + 30), inF = !inTop && at(R.frames, sy + 30), rc = inF ? !!red : cover > .97;
-  lines.classList.toggle('on-red', !override && red); const inC = !small && sy + 36 > R.contact.t + H * .13; const onP = !!C.portrait.full && at(R.about, sy + 36); const solid = at(R.work, sy + 60) || (small && sy + 60 > R.about.t); c.toggle('solid', solid); c.toggle('light-l', !solid && (inE || onP || (inF && (chOn > 0 || aOn)) || inC || rc)); c.toggle('light-r', !solid && (inE || inC || onP || rc)); c.toggle('dark', !!C.portrait.full && (small ? sy + 60 > R.about.t : sy > R.about.t + 30 && sy + 40 < R.contact.t));
+  lines.classList.toggle('on-red', !override && red); const inC = !small && sy + 36 > R.contact.t + H * .13; const onP = !!C.portrait.full && at(R.about, sy + 36); const solid = at(R.work, sy + 60) || (small && sy + 60 > R.about.t); c.toggle('solid', solid); c.toggle('end', !small && sy + H > R.contact.t + H && big.getBoundingClientRect().top < H * .92); c.toggle('light-l', !solid && (inE || onP || (inF && (chOn > 0 || aOn)) || inC || rc)); c.toggle('light-r', !solid && (inE || inC || onP || rc)); c.toggle('dark', !!C.portrait.full && (small ? sy + 60 > R.about.t : sy > R.about.t + 30 && sy + 40 < R.contact.t));
 }
 
 /* ---------- player: the grid becomes the frame, its bottom line is the scrubber ---------- */

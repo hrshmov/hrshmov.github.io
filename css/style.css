@@ -34,6 +34,8 @@ h1,h2,.heavy{font-weight:900;font-stretch:62%;line-height:.84;letter-spacing:-.0
 #nav nav a:hover,.link:hover{background-size:100% 1px}
 .logo{font-weight:900;font-stretch:62%;font-size:24px;line-height:1;letter-spacing:0;transition:font-stretch .5s var(--out)}
 .logo:hover{font-stretch:110%}
+#nav .logo{transition:font-stretch .5s var(--out),opacity .3s}
+body.end #nav .logo{opacity:0;pointer-events:none}
 #nav::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--paper);transform:translateY(-101%);transition:transform .4s var(--out)}
 body.solid #nav::before{transform:none}
 body.dark #nav::before{background:linear-gradient(#130b06 45%,rgba(19,11,6,0));bottom:-24px;transform:none}
@@ -79,15 +81,15 @@ body.playing #nav a{pointer-events:none}
 @media(hover:none){.fine{display:none}.coarse{display:inline}}
 .say{position:absolute;z-index:502;left:calc(var(--x1) + 16px);top:calc(var(--y2) + 16px);max-width:min(30ch,60vw);font-size:clamp(19px,2vw,32px);line-height:1.12;font-weight:600;font-stretch:88%;opacity:0;letter-spacing:-.01em;text-wrap:balance}
 
-/* behind the opening: a film leader dial and a warm light leak */
+/* behind the opening: a keyframe graph and a warm light leak */
 #lead{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.dial{position:absolute;left:0;top:0;width:1000px;height:1000px;transform-origin:50% 50%;opacity:0}
-.dial i{position:absolute;border-radius:50%}
-.ring{border:1.5px dashed rgba(168,18,23,.42)}
-.r1{inset:2px;animation:turn 90s linear infinite}
-.r2{inset:120px;animation:turn 70s linear infinite reverse}
-.sweep{inset:2px;background:conic-gradient(from 0deg,transparent 58%,rgba(168,18,23,.03) 66%,rgba(168,18,23,.2) 99.8%,transparent 100%);animation:turn 9s linear infinite}
-@keyframes turn{to{transform:rotate(1turn)}}
+#curve{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#curve .ln{fill:none;stroke:var(--red);stroke-width:2;stroke-dasharray:1;stroke-dashoffset:1;opacity:.72}
+#curve .hd path{fill:none;stroke:var(--ink);stroke-width:1;opacity:.45}
+#curve .hd circle{fill:var(--paper);stroke:var(--ink);stroke-width:1.2;opacity:.7}
+#curve rect{fill:var(--red);transform:rotate(45deg) scale(0)}
+.cph{position:absolute;left:0;top:0;width:1px;height:100%;background:linear-gradient(transparent 4%,rgba(168,18,23,.5) 14%,rgba(168,18,23,.5) 86%,transparent 96%)}
+.cph b{position:absolute;left:-5px;top:-5.5px;width:11px;height:11px;border-radius:50%;background:var(--paper);box-shadow:0 0 0 2.5px var(--red)}
 .leak{position:absolute;width:90vmax;height:90vmax;border-radius:50%}
 .l1{left:-38vmax;top:-46vmax;background:radial-gradient(closest-side,rgba(255,170,72,.62),rgba(255,140,60,.22) 52%,transparent);animation:leak1 3.4s var(--out) both,drift 16s ease-in-out 3.4s infinite alternate}
 .l2{right:-44vmax;bottom:-50vmax;background:radial-gradient(closest-side,rgba(214,44,34,.4),rgba(214,60,34,.14) 55%,transparent);animation:leak2 3.4s var(--out) .15s both,drift 21s ease-in-out 3.6s infinite alternate-reverse}
@@ -234,11 +236,11 @@ body.playing #nav a{pointer-events:none}
 #about.photo #services b{color:#ffd896}
 
 /* contact: the real shot fills the section, its sky runs up behind the words and melts into the page above */
-#contact{position:relative;min-height:130vh;min-height:130svh;overflow:clip;background:var(--paper);z-index:1;display:flex;flex-direction:column;justify-content:space-between;color:#fff}
-#sky{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#8b9296 80%,var(--red) 80%)}
-#sky video{position:absolute;left:0;top:0;width:100%;height:85%;object-fit:cover;object-position:60% 100%}
-#sky::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,#130b06,rgba(19,11,6,.9) 5%,rgba(26,15,8,.58) 13%,rgba(34,20,11,.22) 22%,transparent 31%),linear-gradient(to top,var(--red) 15.2%,rgba(168,18,23,.7) 20%,rgba(168,18,23,.25) 27%,transparent 36%),radial-gradient(70% 60% at 12% 58%,rgba(16,30,42,.62),rgba(16,30,42,.34) 55%,transparent)}
-.ask{padding:calc(30svh + clamp(76px,10vh,120px)) var(--gut) 0;position:relative;z-index:3;max-width:760px}
+#contact{position:relative;min-height:calc(102vh + var(--bh,300px));min-height:calc(102svh + var(--bh,300px));overflow:clip;background:var(--paper);z-index:1;display:flex;flex-direction:column;justify-content:space-between;color:#fff}
+#sky{position:absolute;inset:0 0 var(--bh,300px);pointer-events:none;background:#8b9296}
+#sky video{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:60% 100%}
+#sky::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,#130b06,rgba(19,11,6,.9) 5%,rgba(26,15,8,.58) 13%,rgba(34,20,11,.22) 22%,transparent 31%),linear-gradient(to top,var(--paper),rgba(217,217,217,.7) 3%,rgba(217,217,217,.24) 7%,transparent 12%),radial-gradient(70% 60% at 12% 58%,rgba(16,30,42,.62),rgba(16,30,42,.34) 55%,transparent)}
+.ask{padding:calc(max(30svh,var(--bh,300px)) + clamp(84px,11vh,120px)) var(--gut) 9svh;position:relative;z-index:3;max-width:760px}
 .ask h2{font-size:min(11vw,13vh);text-wrap:balance}
 .ask p{font-size:clamp(17px,1.5vw,22px);line-height:1.4;margin:20px 0 26px;max-width:38ch;font-weight:500}
 #ways{display:flex;flex-wrap:wrap;gap:12px}
@@ -247,7 +249,7 @@ body.playing #nav a{pointer-events:none}
 .btn:hover::before{transform:none}
 .btn.alt{background:rgba(16,30,42,.28);color:#fff;box-shadow:inset 0 0 0 1px #fff}
 .btn.alt:hover{color:#fff}
-#big{font-weight:900;font-stretch:62%;line-height:.76;color:#fff;white-space:nowrap;display:flex;justify-content:space-between;width:min(56vw,1000px);padding:0;margin:auto auto clamp(18px,3vh,34px);user-select:none;position:relative;z-index:1}
+#big{font-weight:900;font-stretch:62%;line-height:.76;color:var(--red);background:var(--paper);white-space:nowrap;display:flex;justify-content:space-between;padding:clamp(20px,3.4vh,34px) var(--gut) 0;margin:auto 0 0;overflow:clip;user-select:none;position:relative;z-index:1}
 #big i{font-style:normal;display:block;flex:none}
 footer{display:flex;justify-content:space-between;gap:20px;padding:14px var(--gut) 18px;font-size:14px;position:relative;z-index:3;color:#fff;background:var(--red);margin-top:-1px}
 
@@ -313,10 +315,9 @@ footer{display:flex;justify-content:space-between;gap:20px;padding:14px var(--gu
   #gag .names p{left:calc(var(--x1) + 12px)}#gag .old{gap:0 14px}#gag .note{max-width:58vw}#gag .pct{font-size:19vw}
   .reel{--th:46px;height:calc(var(--th) + 42px)}.reel .wave{height:16px}.reel::before,.reel .ph{height:calc(var(--th) + 16px)}.reel .nm,.reel .tc{font-size:14px;line-height:22px}
   .pic.b{top:calc(var(--y2) + 92px)}
-  #contact{min-height:300vw}
-  #big{width:74vw}
-  #sky video{object-position:50% 100%;height:88%}
-  #sky::after{background:linear-gradient(to bottom,#130b06,rgba(19,11,6,.86) 5%,rgba(30,18,10,.4) 13%,transparent 22%),linear-gradient(to top,var(--red) 12.2%,rgba(168,18,23,.6) 16%,transparent 24%),linear-gradient(to bottom,transparent 8%,rgba(16,30,42,.45) 22%,rgba(16,30,42,.4) 48%,transparent 66%)}
+  #contact{min-height:calc(262vw + var(--bh,120px))}
+  #sky video{object-position:50% 100%}
+  #sky::after{background:linear-gradient(to bottom,#130b06,rgba(19,11,6,.86) 5%,rgba(30,18,10,.4) 13%,transparent 22%),linear-gradient(to top,var(--paper),rgba(217,217,217,.6) 4%,transparent 13%),linear-gradient(to bottom,transparent 8%,rgba(16,30,42,.45) 22%,rgba(16,30,42,.4) 48%,transparent 66%)}
   .ask{padding-top:58vw}
   #services{min-height:0;padding:0}
   .ask h2{font-size:17vw}
