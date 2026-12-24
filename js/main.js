@@ -36,8 +36,7 @@ function measure() {
   gut = parseFloat(getComputedStyle($('#nav')).paddingLeft);
   for (const k in sec) { const r = sec[k].getBoundingClientRect(); R[k] = { t: r.top + scrollY, h: r.height } }
   const cl = $('#about .cell').getBoundingClientRect(); R.cell = { x: cl.left, w: cl.width, t: cl.top + scrollY, h: cl.height };
-  fitName(); fitBig(); fitTitles();
-  for (const cv of [cast]) { const d = Math.min(devicePixelRatio || 1, 2); cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; cv._d = d; cv._k = '' }
+  fitName(); fitBig(); fitTitles(); fitGag(); chs.forEach(c => c.L = c.track.offsetHeight * 114 / 64 * 12);
 }
 
 /* ---------- lines: one state, eased every frame ---------- */
@@ -86,8 +85,8 @@ const drop = () => { dragX = null; deck.classList.remove('grab') };
 addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
 deck.addEventListener('click', e => { const c = e.target.closest('.card'); if (c && moved < 8) play(c.dataset.id, c) });
 
-function drawTop(p, dt) {
-  const st = seg(p, .16, .36), s = io(st), fan = outE(seg(p, .36, .5)), stair = io(seg(p, .64, .8)), exit = seg(p, .8, 1);
+function drawTop(p, dt, q) {
+  const st = seg(p, .16, .36), s = io(st), fan = outE(seg(p, .36, .5)), stair = io(seg(p, .64, .8)), exit = seg(p, .78, .95);
   if (dragX === null) { vel += ((calm ? 0 : .13) - vel) * Math.min(1, dt * 1.6); rot += vel * dt }
   deck.classList.toggle('fan', st > .6);
   const cx = W / 2, cy = H * (small ? .47 : .5), rx = small ? W * .43 : Math.min(W * .41, H * .86), ry = small ? H * .29 : H * .33;
@@ -114,23 +113,43 @@ function drawTop(p, dt) {
   /* the name leaves the centre and parks on the grid corner */
   const nx = (W - nameW) / 2, ny = cy - nameH * .5, ns = small ? .58 : clamp((W * .28 - gut - 14) / nameW, .2, 1), tx = small ? gut : G.x2 + 12, tyy = small ? 76 : G.y1 + 12, m = io(seg(p, .18, .4));
   nameEl.style.transform = `translate3d(${mix(nx, tx, m)}px,${mix(ny, tyy, m)}px,0) scale(${mix(1, ns, m)})`;
-  rows.forEach((r, ri) => [...r.children].forEach((l, li) => { const t = calm ? 1 : outE(clamp(intro * 1.9 - .35 - ri * .12 - li * .045)); l.style.transform = t < 1 ? `translateY(${(1 - t) * 104}%)` : 'none' }));
+  rows.forEach((r, ri) => [...r.children].forEach((l, li) => { const t = calm ? 1 : outE(clamp(intro * 1.9 - .35 - ri * .12 - li * .045)), u = io(clamp(q * 12 - .1 - ri * .1 - li * .05)); l.style.transform = t < 1 ? `translateY(${(1 - t) * 104}%)` : u ? `translateY(${-u * 106}%)` : 'none' }));
   const t = 1 - seg(p, .08, .18), hint = seg(intro, .75, 1) * t; $('.role').style.opacity = hint; $('.hint').style.opacity = hint;
-  const say = $('.say'); if (say) { const a = seg(p, .42, .52) * (1 - seg(p, .84, .93)); say.style.opacity = a; say.style.transform = `translateY(${(1 - seg(p, .42, .52)) * 26}px)` }
+  const say = $('.say'); if (say) { const a = seg(p, .42, .52) * (1 - seg(p, .78, .86)); say.style.opacity = a; say.style.transform = `translateY(${(1 - seg(p, .42, .52)) * 26}px)` }
   const A = small ? [.05, .95, .13, .83] : [.07, .93, .14, .86], B = small ? [.05, .95, .3, .72] : [.1, .72, .17, .79];
   const g = A.map((a, i) => mix(a, B[i], m)), wob = calm ? 0 : Math.sin(now * .0006) * 4;
   if (intro < 1 && !calm) { const k = outE(clamp(intro * 1.6)); setT(mix(.5, g[0], k) * W, mix(.5, g[1], k) * W, mix(.5, g[2], k) * H, mix(.5, g[3], k) * H) }
   else setT(g[0] * W + wob, g[1] * W + wob * .6, g[2] * H - wob * .5, g[3] * H + wob * .5);
+  const lo = 1 - seg(p, .04, .2), li = calm ? 1 : outE(clamp(intro * 1.3)); lead.style.visibility = lo ? 'visible' : 'hidden';
+  if (lo) { const z = Math.min(W * (small ? 1.02 : .62), H * .86) / 1000; dial.style.opacity = lo * li; dial.style.transform = `translate3d(${cx - 500}px,${cy - 500}px,0) scale(${(z * mix(.55, 1, li) * mix(1.25, 1, lo)).toFixed(4)})`; lead.style.opacity = lo }
+  return drawGag(q);
 }
 
-/* ---------- chapters: cut-outs of real shots, scrubbed by scroll ---------- */
-/* h: height next to the cell. ax/at: this point of the picture sits on that point of the cell. clip: the shot itself ends at the frame edge, so it ends at the cell edge too. low: how far it reaches below the cell */
-const FR = 26, seqs = {}, FIT = {
-  weddings: { h: 1.24, ax: .372, at: .33, clip: 1 }, music: { h: 1.3 }, fashion: { h: 1.32, low: .08, free: 1 }, ads: { h: 1.3, low: .09 },
-  product: { h: 1.26, low: .01 }, podcasts: { h: 1.2, clip: 1 }, reels: { h: 1.42 } };
-const load = n => seqs[n] ||= Array.from({ length: FR }, (_, i) => { const im = new Image(); im.decoding = 'async'; im.src = `media/seq/${n}/${String(i + 1).padStart(2, '0')}.webp`; im.decode().catch(() => {}); return im });
+/* ---------- after the opening: the export that never ends. Its bar floods the screen and becomes the first cell ---------- */
+const lead = $('#lead'), dial = $('.dial', lead), gagEl = $('#gag'), flood = $('#flood'), GAG = (C.gag || []).filter(g => g.file); let gagOn = -1;
+const gn = GAG.map(g => { const e = el('p', 'heavy', g.file); $('.names', gagEl).append(e); return e }), go = GAG.slice(0, -1).map(g => { const e = el('li', '', g.file); $('.old', gagEl).append(e); return e });
+function fitGag() { const b = small ? .9 : .68; gn.forEach(e => { e.style.fontSize = '100px'; const r = document.createRange(); r.selectNodeContents(e); e.style.fontSize = Math.min((W * b - (small ? 24 : 56)) / Math.max(1, r.getBoundingClientRect().width) * 100, H * (small ? .2 : .27)) + 'px' }) }
+function drawGag(q) {
+  const on = q > .015, n = GAG.length; gagEl.classList.toggle('off', !on); flood.classList.toggle('off', !on); if (!on) { gagOn = -1; return 0 }
+  const box = small ? [.05, .95, .36, .6] : [.16, .84, .3, .66], k = io(seg(q, .01, .1)), fl = io(seg(q, .84, .985));
+  const m = i => mix(mix([T.x1 / W, T.x2 / W, T.y1 / H, T.y2 / H][i], box[i], k), i % 2, fl); { const a = [0, 1, 2, 3].map(m); setT(a[0] * W, a[1] * W, a[2] * H, a[3] * H) }
+  const f = n ? seg(q, .07, .8) * (n + .35) : 1, i = Math.min(n - 1, Math.floor(f)), l = f - i, end = i === n - 1;
+  const pc = !n ? 1 : end ? (l < .5 ? outE(l / .5) * .99 : l < .95 ? .99 : 1) : outE(seg(l, .02, .5));
+  if (i !== gagOn) { if (gagOn >= 0) S.step(); gagOn = i }
+  gn.forEach((e, x) => { const a = x === i ? outE(seg(l, 0, x ? .16 : .3)) : 0; e.style.visibility = x === i ? 'visible' : 'hidden'; e.style.transform = `translate3d(0,${((1 - a) * 60).toFixed(1)}%,0)`; e.style.opacity = a });
+  go.forEach((e, x) => e.classList.toggle('on', x < i));
+  const note = $('.note', gagEl), done = end ? l >= .95 : l > .55, tx = !n ? '' : done ? GAG[i].note : end && l > .5 ? 'Still at 99%. Every editor knows this part.' : 'Exporting'; if (note.textContent !== tx) note.textContent = tx; note.classList.toggle('say2', done);
+  const pt = Math.floor(pc * 100) + '%', pe = $('.pct', gagEl); if (pe.textContent !== pt) pe.textContent = pt;
+  const bh = small ? 10 : 14, top = mix(G.y2 - bh, G.y1, clamp(fl * 1.8)), over = fl * 3;
+  flood.style.clipPath = `inset(${Math.max(0, top - over).toFixed(1)}px ${Math.max(0, W - G.x1 - (G.x2 - G.x1) * pc - over).toFixed(1)}px ${Math.max(0, H - G.y2 - over).toFixed(1)}px ${Math.max(0, G.x1 - over).toFixed(1)}px)`;
+  gagEl.style.opacity = 1 - seg(fl, .1, .4);
+  return fl;
+}
+
+/* ---------- chapters: a monitor in the grid cell, and under it the timeline that is playing in it ---------- */
+const SHOT = 1.4, SHOTS = 6, DUR = SHOT * SHOTS;
 let speed = 0;
-const cast = $('#cast'), fstage = $('#frames .stage');
+const fstage = $('#frames .stage');
 const pick = (id, type, n) => byId[id] || films.filter(f => f.type === type)[n] || films[0];
 const chs = types.map(t => {
   const d = el('div', 'ch' + (t.tone === 'red' ? ' red' : '')), of = films.filter(f => f.type === t.id), main = pick(t.from, t.id, 0);
@@ -139,29 +158,35 @@ const chs = types.map(t => {
   const list = el('div', 'list'); [...of].sort((a, b) => !!b.orbit - !!a.orbit).slice(0, 6).forEach(f => { const b = el('button', '', f.title); b.dataset.id = f.id; list.append(b) });
   const open = el('button', 'open'); open.dataset.id = main.id; open.ariaLabel = `Play ${main.title}`;
   const all = el('button', 'all link', of.length > 1 ? `See all ${of.length}` : 'See it in the index'); all.onclick = () => { filter(t.id); sec.work.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }) };
-  d.append(el('div', 'c'), pic(pick(t.a, t.id, 1), 'a'), pic(pick(t.b, t.id, 2), 'b'), h, el('p', 'cap', t.note), list, open, all);
+  const c = el('div', 'c'), v = el('video'); v.muted = v.loop = v.playsInline = true; v.preload = 'none'; v.tabIndex = -1; v.dataset.src = `media/chap/${t.id}`; c.append(v);
+  const reel = el('div', 'reel'), track = el('div', 'track'), film = el('i', 'film'), wave = el('i', 'wave'), nm = el('span', 'nm'), tc = el('span', 'tc'); reel.ariaHidden = 'true'; track.append(film, wave); reel.append(track, el('i', 'ph'), nm, tc);
+  { let s = t.id.length * 977 + 13, q = ''; const r = () => (s = s * 16807 % 2147483647) / 2147483647, n = 228; for (let j = 0; j < n; j++) { const cut = j % (n / SHOTS) / (n / SHOTS), a = (8 + r() * 26) * (.45 + .55 * Math.abs(Math.sin(j * .23))) + 16 * Math.exp(-cut * 9); q += `M${j * 6 + 3} ${(50 - a).toFixed(1)}V${(50 + a).toFixed(1)}` }
+    wave.style.setProperty('--w', `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1368 100' preserveAspectRatio='none'><path d='${q}' stroke='#000' stroke-width='2.4'/></svg>`)}")`) }
+  d.append(c, reel, pic(pick(t.a, t.id, 1), 'a'), pic(pick(t.b, t.id, 2), 'b'), h, el('p', 'cap', t.note), list, open, all);
   d.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) play(b.dataset.id, b.classList.contains('open') || b.closest('.list') ? d.querySelector('.c') : b) });
-  $('#chapters').append(d); return { t, d };
+  $('#chapters').append(d); return { t, d, v, film, wave, track, nm, tc, open, main, tt: 0, shot: -1, ids: (t.shots || []).map(i => byId[i]) };
 });
-sec.frames.style.height = chs.length * 175 + 40 + 'vh';
+sec.frames.style.height = chs.length * 160 + 40 + 'vh';
 let chOn = -1;
-const gridOf = t => small ? [.05, .95, .37, .75] : t.grid;
-function drawFrames(P) {
-  const f = clamp(P) * chs.length, i = Math.min(chs.length - 1, Math.floor(f)), l = f - i, { t, d } = chs[i];
-  if (i !== chOn) { chs.forEach((c, n) => c.d.classList.toggle('on', n === i)); if (chOn >= 0) S.step(); chOn = i; load(t.cast); chs[i + 1] && load(chs[i + 1].t.cast) }
-  const g = gridOf(t), pr = i ? gridOf(chs[i - 1].t) : (small ? [.05, .95, .3, .72] : [.1, .72, .17, .79]), k = io(seg(l, 0, .16)), z = seg(l, .16, 1) * (small ? .008 : .024);
+const gridOf = t => small ? [.05, .95, .33, .63] : t.grid;
+const ready = c => { if (!c || c.v.src) return; c.v.poster = c.v.dataset.src + '.jpg'; c.film.style.backgroundImage = `url(${c.v.dataset.src}-strip.jpg)`; if (!calm) { c.v.preload = 'auto'; c.v.src = c.v.dataset.src + '.mp4' } };
+let mon = null, aOn = false;
+function monitor(c) { if (mon === c) return; mon?.v.pause(); mon = c; if (c && !calm) c.v.play().catch(() => {}) }
+function drawFrames(P, dt = 0) {
+  const f = clamp(P) * chs.length, i = Math.min(chs.length - 1, Math.floor(f)), l = f - i, c = chs[i], { t, d, v } = c;
+  if (i !== chOn) { chs.forEach((c, n) => c.d.classList.toggle('on', n === i)); if (chOn >= 0) S.step(); chOn = i; ready(c); ready(chs[i + 1]) }
+  const g = gridOf(t), pr = i ? gridOf(chs[i - 1].t) : [0, 1, 0, 1], k = io(seg(l, i ? 0 : .02, i ? .16 : .24)), z = seg(l, .16, 1) * (small ? .008 : .024);
   setT((mix(pr[0], g[0], k) - z) * W, (mix(pr[1], g[1], k) + z) * W, (mix(pr[2], g[2], k) - z) * H, (mix(pr[3], g[3], k) + z) * H);
-  d.style.setProperty('--g', outE(seg(l, .03, .17)).toFixed(3)); d.style.setProperty('--t', outE(seg(l, .08, .24)).toFixed(3)); d.style.setProperty('--a', io(seg(l, .01, .18)).toFixed(3));
+  const o = i ? 0 : .08, set = (n, x) => d.style.setProperty(n, x.toFixed(3));
+  set('--g', i ? outE(seg(l, .03, .17)) : 1); set('--v', io(seg(l, .07 + o, .22 + o))); set('--t', outE(seg(l, .1 + o, .26 + o))); { const a = io(seg(l, .01 + o, .18 + o)); aOn = a * G.y1 > 30; set('--a', a) } set('--z', mix(1.16, 1, l));
   vars(fstage);
-  const x = cast.getContext('2d'), D = cast._d, im = load(t.cast)[clamp(Math.round(seg(l, .1, .96) * (FR - 1)), 0, FR - 1)], pop = seg(l, .1, .27);
-  x.clearRect(0, 0, cast.width, cast.height);
-  if (im.complete && im.naturalWidth && pop > 0) {
-    const q = FIT[t.cast] || { h: 1.2 }, cw = G.x2 - G.x1, ch = G.y2 - G.y1, e = mix(.2, 1, back(pop)), s = Math.min(ch * (small ? 1 + (q.h - 1) * .55 : q.h) / im.naturalHeight, q.clip ? 9 : cw * (small ? 1.04 : 1.36) / im.naturalWidth) * e * D, w = im.naturalWidth * s, h = im.naturalHeight * s;
-    const base = mix((G.y1 + G.y2) / 2 * D + h / 2, (G.y2 + (q.low || 0) * (small && q.free ? .35 : 1) * ch) * D, clamp(pop * 1.3));
-    x.save(); if (!q.free && pop > .5) { x.beginPath(); x.rect(q.clip ? G.x1 * D : 0, 0, q.clip ? cw * D : cast.width, G.y2 * D); x.clip() }
-    x.globalAlpha = clamp(pop * 5); x.drawImage(im, (G.x1 + cw * (q.at || .5)) * D - w * (q.ax || .5), base - h, w, h); x.restore();
+  if (dt) {   /* the strip runs on the clip's own clock, so each cut passes the playhead when the picture cuts */
+    let e = v.currentTime - c.tt; e -= Math.round(e / DUR) * DUR; if (!v.paused && v.readyState > 2) c.tt += dt; c.tt += Math.abs(e) > .2 ? e : e * Math.min(1, dt * 5); c.tt = (c.tt % DUR + DUR) % DUR;
+    c.track.style.transform = `translate3d(${((G.x2 - G.x1) / 2 - c.tt / DUR * c.L).toFixed(1)}px,0,0)`;
+    const s = Math.min(SHOTS - 1, c.tt / SHOT | 0), fr = c.tt * 24 | 0; c.tc.textContent = [0, fr / 24 | 0, fr % 24].map(n => String(n).padStart(2, '0')).join(':');
+    if (s !== c.shot) { c.shot = s; const m = c.ids[s] || c.main; c.nm.textContent = m.title; c.open.dataset.id = m.id; c.open.ariaLabel = `Play ${m.title}` }
   }
-  return t.tone === 'red';
+  return t.tone === 'red' || (!i && l < .1) ? (!i ? 2 : 1) : 0;
 }
 
 /* long words shrink so a title never leaves its cell */
@@ -236,7 +261,7 @@ function drawEdit(p) {
 /* ---------- contact: letters lean toward the pointer ---------- */
 const big = $('#big'), let8 = [...C.handle].map(c => { const i = el('i', '', c); big.append(i); return { i, w: 62 } }); let px = -1, py = 0;
 addEventListener('pointermove', e => { px = e.clientX; py = e.clientY }, { passive: true });
-function fitBig() { let8.forEach(l => l.i.style.fontStretch = '62%'); big.style.fontSize = '100px'; const w = let8.reduce((a, l) => a + l.i.getBoundingClientRect().width, 0); big.style.fontSize = (W - 2 * gut) * .8 / w * 100 + 'px'; let8.forEach(l => l.w = 62) }
+function fitBig() { let8.forEach(l => l.i.style.fontStretch = '62%'); big.style.fontSize = '100px'; const w = let8.reduce((a, l) => a + l.i.getBoundingClientRect().width, 0); big.style.fontSize = big.clientWidth * .82 / w * 100 + 'px'; let8.forEach(l => l.w = 62) }
 /* the sky clip plays only while the section is on screen */
 const sky = $('#sky video'); sky.dataset.src = `media/chap/contact${innerWidth <= 760 ? '-tall' : ''}`; let skyOn = 0;
 function drawSky(on) {
@@ -250,7 +275,7 @@ function drawContact(dt) {
 }
 
 /* ---------- frame loop ---------- */
-let now = 0, last = 0, sy = scrollY;
+let now = 0, last = 0, sy = scrollY, topOn = null; const topStage = $('#top .stage');
 const at = (r, y) => y >= r.t && y < r.t + r.h;
 function frame(ms) {
   requestAnimationFrame(frame); const dt = Math.min(.1, (ms - last) / 1000 || .016); last = ms; now = ms;
@@ -260,19 +285,23 @@ function frame(ms) {
   const k = 1 - Math.exp(-dt * (override ? 15 : intro < 1 ? 14 : 10)); for (const n in G) G[n] += (T[n] - G[n]) * k;
   drawLines(); if (P.open) placeUi();
   const mid = sy + H * .5, prog = r => clamp((sy - r.t) / Math.max(1, r.h - H)); let red = false;
-  if (mid < R.frames.t) { drawTop(prog(R.top), dt); vars($('#top .stage')); if (sy + H > R.frames.t) { const k = { ...T }; drawFrames(0); Object.assign(T, k) } }
-  else if (at(R.frames, mid)) red = drawFrames(prog(R.frames));
+  const U = R.top.h / 7.6, inTop = (sy < R.frames.t || s < R.frames.t) && s < R.frames.t + U * .9; let cover = 0;
+  if (inTop !== topOn) { topOn = inTop; topStage.classList.toggle('off', !inTop) }
+  if (inTop) { cover = drawTop(clamp(sy / (U * 3.6)), dt, clamp((sy - U * 3.2) / (R.frames.t - U * 3.2))); red = cover > .5; vars(topStage); if (sy + H > R.frames.t) { const k = { ...T }; drawFrames(0); Object.assign(T, k) } }
+  else if (at(R.frames, mid)) { red = drawFrames(prog(R.frames), dt); cover = red === 2 }
   else if (at(R.work, mid)) setT(gut * .5, W - gut * .5, -30, H + 30);
   else if (at(R.edit, mid)) { setT(gut * .5, W - gut * .5, H * .48, H + 30); red = true }
+  else if (at(R.about, mid) && C.portrait.full) { setT(gut * .5, W - gut * .5, R.about.t - s, R.contact.t - s); red = true }
   else if (at(R.about, mid)) setT(R.cell.x, R.cell.x + R.cell.w, R.cell.t - s, R.cell.t + R.cell.h - s);
   else { setT(gut * .5, W - gut * .5, -30, big.getBoundingClientRect().top - 10); red = sy + H * .5 > R.contact.t + H * .4 }
   if (sy + H > R.edit.t && sy < R.edit.t + R.edit.h) drawEdit(prog(R.edit));
   if (sy + H > R.about.t && sy < R.about.t + R.about.h) sec.about.style.setProperty('--p', calm ? 1 : outE(clamp((sy + H - R.about.t - H * .25) / (H * .6))).toFixed(4));
   if (sy + H > R.contact.t) drawContact(dt); if (!sky.poster && sy + H * 2.5 > R.contact.t) sky.poster = sky.dataset.src + '.jpg'; drawSky(+(sy + H > R.contact.t && !P.open));
-  if (sy + H * 2.5 > R.frames.t && chs[0]) load(chs[0].t.cast);
+  if (sy + H * 2.5 > R.frames.t) ready(chs[0]);
+  monitor(!inTop && !P.open && sy < R.frames.t + R.frames.h ? chs[chOn] : null);
   if (touch) touchLoops(dt);
-  const c = document.body.classList, inE = at(R.edit, sy + 30), inF = at(R.frames, sy + 30), rc = inF && chOn >= 0 && chs[chOn].t.tone === 'red';
-  lines.classList.toggle('on-red', !override && red); const inC = !small && sy + 36 > R.contact.t + H * .13; const y = sy + 36 - R.cell.t, onP = !!C.portrait.full && y > R.cell.h * .5 && y < R.cell.h; const solid = at(R.work, sy + 60) || (small && sy + 60 > R.about.t); c.toggle('solid', solid); c.toggle('light-l', !solid && (inE || onP || inF || inC)); c.toggle('light-r', !solid && (inE || inC || rc));
+  const c = document.body.classList, inE = at(R.edit, sy + 30), inF = !inTop && at(R.frames, sy + 30), rc = inF ? !!red : cover > .97;
+  lines.classList.toggle('on-red', !override && red); const inC = !small && sy + 36 > R.contact.t + H * .13; const onP = !!C.portrait.full && at(R.about, sy + 36); const solid = at(R.work, sy + 60) || (small && sy + 60 > R.about.t); c.toggle('solid', solid); c.toggle('light-l', !solid && (inE || onP || (inF && (chOn > 0 || aOn)) || inC || rc)); c.toggle('light-r', !solid && (inE || inC || onP || rc)); c.toggle('dark', !!C.portrait.full && (small ? sy + 60 > R.about.t : sy > R.about.t + 30 && sy + 40 < R.contact.t));
 }
 
 /* ---------- player: the grid becomes the frame, its bottom line is the scrubber ---------- */
