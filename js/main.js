@@ -36,7 +36,7 @@ function measure() {
   gut = parseFloat(getComputedStyle($('#nav')).paddingLeft);
   for (const k in sec) { const r = sec[k].getBoundingClientRect(); R[k] = { t: r.top + scrollY, h: r.height } }
   const cl = $('#about .cell').getBoundingClientRect(); R.cell = { x: cl.left, w: cl.width, t: cl.top + scrollY, h: cl.height };
-  fitName(); fitBig(); fitTitles(); fitGag(); fitCurve(); chs.forEach(c => c.L = c.track.offsetHeight * 114 / 64 * 12);
+  fitName(); fitBig(); fitTitles(); fitGag(); fitCurve(); chs.forEach(c => c.L = c.track.offsetHeight * 114 / 64 * 12); fitRail();
 }
 
 /* ---------- lines: one state, eased every frame ---------- */
@@ -72,7 +72,7 @@ const deck = $('#deck'); const pool = [];
 { const q = types.map(t => films.filter(f => f.type === t.id && f.orbit)); while (q.some(a => a.length)) q.forEach(a => a.length && pool.push(a.shift())) }
 const N = Math.min(pool.length, innerWidth <= 760 ? 12 : 20), cards = pool.slice(0, N).map((f, i) => {
   const b = el('button', 'card'); b.dataset.id = f.id; b.ariaLabel = `Play ${f.title}`;
-  const im = el('img'); im.src = f.thumb; im.alt = ''; im.draggable = false; b.append(im); deck.append(b);
+  const im = el('img'); im.src = f.thumb; im.alt = ''; im.draggable = false; const go = el('span', 'go'); go.append(el('b', '', 'Play')); b.append(im, go); deck.append(b);
   const y = N > 1 ? 1 - 2 * (i + .5) / N : 0, a = i * 2.39996, r = Math.sqrt(1 - y * y);
   return { b, f, ar: clamp(f.ratio, .5625, 1.9), x: Math.cos(a) * r, y, z: Math.sin(a) * r, k: null, hov: 0, h: 0 };
 });
@@ -89,7 +89,7 @@ function drawTop(p, dt, q) {
   const st = seg(p, .16, .36), s = io(st), fan = outE(seg(p, .36, .5)), stair = io(seg(p, .64, .8)), exit = seg(p, .78, .95);
   if (dragX === null) { vel += ((calm ? 0 : .13) - vel) * Math.min(1, dt * 1.6); rot += vel * dt }
   deck.classList.toggle('fan', st > .6);
-  const cx = W / 2, cy = H * (small ? .47 : .5), rx = small ? W * .43 : Math.min(W * .41, H * .86), ry = small ? H * .29 : H * .33;
+  const cx = W / 2, low = small && H < 720, cy = H * (low ? .42 : small ? .47 : .5), rx = small ? W * .43 : Math.min(W * .41, H * .86), ry = low ? H * .25 : small ? H * .29 : H * .33;
   const area = Math.sqrt(W * H) * (small ? .18 : .155), S = small ? W * .4 : Math.min(H * .42, W * .24);
   const fx = small ? W * .5 : mix(W * .1, W * .72, .5), fy = small ? H * .47 : H * .49;
   const ti = .32, co = Math.cos(rot), si = Math.sin(rot);
@@ -108,6 +108,7 @@ function drawTop(p, dt, q) {
       }
     }
     const e = c.b.style; e.width = w.toFixed(1) + 'px'; e.height = h.toFixed(1) + 'px'; e.zIndex = z; e.opacity = o.toFixed(3);
+    c.b.classList.toggle('front', s > .5 ? c.k !== null : Z > .15 && inn > .9);
     e.transform = `translate3d(${(x - w / 2).toFixed(1)}px,${(y - h / 2).toFixed(1)}px,0)`; e.visibility = w < 2 ? 'hidden' : 'visible';
   });
   /* the name leaves the centre and parks on the grid corner */
@@ -116,7 +117,7 @@ function drawTop(p, dt, q) {
   rows.forEach((r, ri) => [...r.children].forEach((l, li) => { const t = calm ? 1 : outE(clamp(intro * 1.9 - .35 - ri * .12 - li * .045)), u = io(clamp(q * 12 - .1 - ri * .1 - li * .05)); l.style.transform = t < 1 ? `translateY(${(1 - t) * 104}%)` : u ? `translateY(${-u * 106}%)` : 'none' }));
   const t = 1 - seg(p, .08, .18), hint = seg(intro, .75, 1) * t; $('.role').style.opacity = hint; $('.hint').style.opacity = hint;
   const say = $('.say'); if (say) { const a = seg(p, .42, .52) * (1 - seg(p, .78, .86)); say.style.opacity = a; say.style.transform = `translateY(${(1 - seg(p, .42, .52)) * 26}px)` }
-  const A = small ? [.05, .95, .13, .83] : [.07, .93, .14, .86], B = small ? [.05, .95, .3, .72] : [.1, .72, .17, .79];
+  const A = small ? [.05, .95, .13, low ? .7 : .78] : [.07, .93, .14, .86], B = small ? [.05, .95, .3, .72] : [.1, .72, .17, .79];
   const g = A.map((a, i) => mix(a, B[i], m)), wob = calm ? 0 : Math.sin(now * .0006) * 4;
   if (intro < 1 && !calm) { const k = outE(clamp(intro * 1.6)); setT(mix(.5, g[0], k) * W, mix(.5, g[1], k) * W, mix(.5, g[2], k) * H, mix(.5, g[3], k) * H) }
   else setT(g[0] * W + wob, g[1] * W + wob * .6, g[2] * H - wob * .5, g[3] * H + wob * .5);
@@ -297,6 +298,43 @@ function drawContact(dt) {
     let8.forEach((l, i) => { const c = r.left + (i + .5) / let8.length * r.width, v = near ? 62 + 58 * Math.exp(-Math.pow((px - c) / (r.width * .13), 2)) : 62 + 26 * Math.pow(Math.max(0, Math.sin(now * .0011 - i * .7)), 3); l.w += (v - l.w) * Math.min(1, dt * 8); l.i.style.fontStretch = l.w.toFixed(1) + '%' }) }
 }
 
+/* ---------- the way down: next-scene button, the page as a timeline, and a nudge like the one in Reels ---------- */
+const cue = $('#cue'), peek = $('#peek'), rail = $('#rail'), railHead = $('.pl', rail), marks = []; let railH = 0, gl = 0, glTo = null;
+const chapterY = i => R.frames.t + (i + .45) / chs.length * (R.frames.h - H);
+const stops = () => { const U = R.top.h / 7.6; return [0, U * 2.2, U * 5.05, ...chs.map((c, i) => chapterY(i)), R.work.t] };
+function halt() { cancelAnimationFrame(gl); glTo = null }
+function glide(y) {
+  halt(); if (calm) return scrollTo(0, y); glTo = y; const a = scrollY, d = clamp(Math.abs(y - a) / H * 950, 700, 3200); let t0;
+  const go = t => { t0 ??= t; const k = clamp((t - t0) / d); scrollTo(0, a + (y - a) * (k < .5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k))); k < 1 ? gl = requestAnimationFrame(go) : glTo = null }; gl = requestAnimationFrame(go);
+}
+['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(n => addEventListener(n, () => glTo !== null && halt(), { passive: true }));
+let from = null; cue.addEventListener('pointerdown', () => from = glTo, true);
+cue.onclick = () => { const y = from ?? scrollY; from = null; glide(stops().find(s => s > y + H * .2) ?? R.work.t) };
+[['Intro', () => 0, 1], ...chs.map(({ t }, i) => [t.label, () => chapterY(i)]), ['All work', () => R.work.t, 1], ['Short film', () => R.edit.t, 1], ['About', () => R.about.t, 1], ['Contact', () => R.contact.t, 1]].forEach(([name, y, maj]) => {
+  const b = el('button', maj ? 'maj' : ''); b.type = 'button'; b.append(el('span', '', name)); b.onclick = () => { halt(); scrollTo({ top: y(), behavior: calm ? 'auto' : 'smooth' }) }; rail.append(b); marks.push({ b, y });
+});
+const pageEnd = () => Math.max(1, document.documentElement.scrollHeight - H);
+function fitRail() { railH = rail.offsetHeight; const m = pageEnd(); marks.forEach(k => k.b.style.top = clamp(k.y() / m) * 100 + '%'); rail.end = m; peek.style.setProperty('--up', liftMax() + 'px') }
+/* nobody has scrolled for a while: the screen slides up, shows what is below, and drops back. Twice at most, never after a scroll */
+const liftMax = () => H * (small ? .15 : .17), NUDGE = 2.1; let idle = 0, nudges = 0, nt = -1, lift = 0, lifted = false;
+const wave = t => t < .3 ? outE(t / .3) : t < .62 ? 1 : t < .8 ? 1 - Math.pow((t - .62) / .18, 2) : .13 * Math.sin((t - .8) / .2 * Math.PI);
+function drawNudge(dt) {
+  if (sy > 4) nudges = 9;
+  const busy = dragX !== null || P.open || calm || intro < 1 || cards.some(c => c.hov);
+  if (nt >= 0) { nt += dt / NUDGE; if (nudges === 9 || P.open || dragX !== null || nt >= 1) nt = -1 }
+  else if (nudges < 2) { idle = busy ? 0 : idle + dt; if (idle > (nudges ? 5 : 3)) { idle = 0; nudges++; nt = 0 } }
+  const to = nt >= 0 ? wave(nt) * liftMax() : 0; lift = nt >= 0 ? to : lift * Math.exp(-dt * 12); if (lift < .3 && nt < 0) lift = 0;
+  if (!lift && !lifted) return; lifted = lift > 0; const y = lifted ? `translate3d(0,${-lift.toFixed(1)}px,0)` : '';
+  topStage.style.transform = y; lines.style.transform = y; cue.style.setProperty('--lift', -lift.toFixed(1) + 'px'); cue.classList.toggle('lifting', lifted); peek.style.visibility = lifted ? 'visible' : 'hidden';
+}
+function drawWay(dt, red, inTop) {
+  const small1 = sy > H * .25, on = intro >= 1 && !P.open && sy < R.work.t - H * .75, c = cue.classList;
+  c.toggle('on', on); c.toggle('sm', small1); c.toggle('tuck', !inTop); c.toggle('inv', !!red);
+  const k = clamp(sy / rail.end); rail.style.setProperty('--k', k.toFixed(4)); railHead.style.transform = `translate3d(0,${(k * railH).toFixed(1)}px,0)`; rail.classList.toggle('on', intro >= 1); rail.classList.toggle('inv', !!red || sy + H * .5 > R.about.t);
+  drawNudge(dt);
+}
+addEventListener('load', () => { $('i', peek).style.backgroundImage = `url(media/chap/${types[0].id}-strip.jpg)` });
+
 /* ---------- frame loop ---------- */
 let now = 0, last = 0, sy = scrollY, topOn = null; const topStage = $('#top .stage');
 const at = (r, y) => y >= r.t && y < r.t + r.h;
@@ -323,8 +361,9 @@ function frame(ms) {
   if (sy + H * 2.5 > R.frames.t) ready(chs[0]);
   monitor(!inTop && !P.open && sy < R.frames.t + R.frames.h ? chs[chOn] : null);
   if (touch) touchLoops(dt);
+  drawWay(dt, red, inTop);
   const c = document.body.classList, inE = at(R.edit, sy + 30), inF = !inTop && at(R.frames, sy + 30), rc = inF ? !!red : cover > .97;
-  lines.classList.toggle('on-red', !override && red); const inC = !small && sy + 36 > R.contact.t + H * .13; const onP = !!C.portrait.full && at(R.about, sy + 36); const solid = at(R.work, sy + 60) || (small && sy + 60 > R.about.t); c.toggle('solid', solid); c.toggle('end', !small && sy + H > R.contact.t + H && big.getBoundingClientRect().top < H * .92); c.toggle('light-l', !solid && (inE || onP || (inF && (chOn > 0 || aOn)) || inC || rc)); c.toggle('light-r', !solid && (inE || inC || onP || rc)); c.toggle('dark', !!C.portrait.full && (small ? sy + 60 > R.about.t : sy > R.about.t + 30 && sy + 40 < R.contact.t));
+  lines.classList.toggle('on-red', !override && red); const inC = !small && sy + 36 > R.contact.t + H * .13; const onP = !!C.portrait.full && at(R.about, sy + 36); const solid = at(R.work, sy + 60) || (small && sy + 60 > R.about.t); c.toggle('solid', solid); c.toggle('end', !small && sy + H > R.contact.t + H && big.getBoundingClientRect().top < H * .92); c.toggle('light-l', !solid && (inE || onP || (inF && (chOn > 0 || aOn)) || inC || rc)); c.toggle('nav-red', !solid && (inE || rc)); c.toggle('light-r', !solid && (inE || inC || onP || rc)); c.toggle('dark', !!C.portrait.full && (small ? sy + 60 > R.about.t : sy > R.about.t + 30 && sy + 40 < R.contact.t));
 }
 
 /* ---------- player: the grid becomes the frame, its bottom line is the scrubber ---------- */
