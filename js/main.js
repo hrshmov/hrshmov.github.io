@@ -72,22 +72,25 @@ const deck = $('#deck'); const pool = [];
 { const q = types.map(t => films.filter(f => f.type === t.id && f.orbit)); while (q.some(a => a.length)) q.forEach(a => a.length && pool.push(a.shift())) }
 const N = Math.min(pool.length, innerWidth <= 760 ? 12 : 20), cards = pool.slice(0, N).map((f, i) => {
   const b = el('button', 'card'); b.dataset.id = f.id; b.ariaLabel = `Play ${f.title}`;
-  const im = el('img'); im.src = f.thumb; im.alt = ''; im.draggable = false; const go = el('span', 'go'); go.append(el('b', '', 'Play')); b.append(im, go); deck.append(b);
+  const im = el('img'); im.src = f.thumb; im.alt = ''; im.draggable = false; const tcd = el('span', 'tcd'), run = el('i', 'run'); tcd.ariaHidden = 'true'; b.append(im, tcd, run); deck.append(b);
   const y = N > 1 ? 1 - 2 * (i + .5) / N : 0, a = i * 2.39996, r = Math.sqrt(1 - y * y);
-  return { b, f, ar: clamp(f.ratio, .5625, 1.9), x: Math.cos(a) * r, y, z: Math.sin(a) * r, k: null, hov: 0, h: 0 };
+  return { b, f, tcd, run, at: i * 7.3 % f.seconds, fr: -1, ar: clamp(f.ratio, .5625, 1.9), x: Math.cos(a) * r, y, z: Math.sin(a) * r, k: null, hov: 0, h: 0 };
 });
 /* seven cards make the fan; the first one is the big one in the middle */
 [0, 1, 2, 3, 4, 5, 6].forEach((n, i) => { const c = cards[n]; if (c) { c.k = [0, -1, 1, -2, 2, -3, 3][i]; if (Math.abs(c.k) % 2) c.b.classList.add('tint') } });
-let rot = 0, vel = .1, intro = calm ? 1 : 0, dragX = null, moved = 0;
+let rot = 0, vel = .1, dir = 1, intro = calm ? 1 : 0, dragX = null, moved = 0;
 deck.addEventListener('pointerdown', e => { dragX = e.clientX; moved = 0 });
-addEventListener('pointermove', e => { if (dragX === null) return; const d = e.clientX - dragX; dragX = e.clientX; moved += Math.abs(d); if (moved > 6) deck.classList.add('grab'); rot += d * .005; vel = clamp(d * .22, -4, 4) });
+addEventListener('pointermove', e => { if (dragX === null) return; const d = e.clientX - dragX; dragX = e.clientX; moved += Math.abs(d); if (moved > 6) deck.classList.add('grab'); spin(d) });
+/* the frames in front go the way the hand goes, and keep drifting that way after it lets go */
+const spin = d => { if (!d) return; dir = d > 0 ? -1 : 1; rot -= d * .005; vel = clamp(-d * .22, -4, 4) };
+deck.addEventListener('wheel', e => { if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); spin(clamp(-e.deltaX * .5, -40, 40)) }, { passive: false });
 const drop = () => { dragX = null; deck.classList.remove('grab') };
 addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
 deck.addEventListener('click', e => { const c = e.target.closest('.card'); if (c && moved < 8) play(c.dataset.id, c) });
 
 function drawTop(p, dt, q) {
   const st = seg(p, .16, .36), s = io(st), fan = outE(seg(p, .36, .5)), stair = io(seg(p, .64, .8)), exit = seg(p, .78, .95);
-  if (dragX === null) { vel += ((calm ? 0 : .13) - vel) * Math.min(1, dt * 1.6); rot += vel * dt }
+  if (dragX === null) { vel += ((calm ? 0 : .13 * dir) - vel) * Math.min(1, dt * 1.6); rot += vel * dt }
   deck.classList.toggle('fan', st > .6);
   const cx = W / 2, low = small && H < 720, cy = H * (low ? .42 : small ? .47 : .5), rx = small ? W * .43 : Math.min(W * .41, H * .86), ry = low ? H * .25 : small ? H * .29 : H * .33;
   const area = Math.sqrt(W * H) * (small ? .18 : .155), S = small ? W * .4 : Math.min(H * .42, W * .24);
@@ -108,7 +111,8 @@ function drawTop(p, dt, q) {
       }
     }
     const e = c.b.style; e.width = w.toFixed(1) + 'px'; e.height = h.toFixed(1) + 'px'; e.zIndex = z; e.opacity = o.toFixed(3);
-    c.b.classList.toggle('front', s > .5 ? c.k !== null : Z > .15 && inn > .9);
+    const front = s > .5 ? c.k !== null : Z > .15 && inn > .9; c.b.classList.toggle('front', front); c.b.classList.toggle('slim', w < 84);
+    if (!calm) c.at = (c.at + dt) % c.f.seconds; if (front) { const n = c.at * 24 | 0; if (n !== c.fr) { c.fr = n; c.tcd.textContent = `${time(c.at)}:${String(n % 24).padStart(2, '0')}`; c.run.style.setProperty('--k', (c.at / c.f.seconds).toFixed(4)) } }
     e.transform = `translate3d(${(x - w / 2).toFixed(1)}px,${(y - h / 2).toFixed(1)}px,0)`; e.visibility = w < 2 ? 'hidden' : 'visible';
   });
   /* the name leaves the centre and parks on the grid corner */
@@ -260,6 +264,17 @@ if (!touch) {
 } else if (!calm) {
   const vis = new IntersectionObserver(es => es.forEach(e => { e.isIntersecting ? near.add(e.target) : near.delete(e.target) }), { threshold: .85 });
   tiles.forEach(t => vis.observe(t.b));
+}
+
+/* ---------- over a film the pointer turns into the play button ---------- */
+if (!touch) {
+  const cur = $('#cur'), body = document.body.classList; let over = null, mouse = false;
+  const show = () => { const on = mouse && !!over && !P.open && !deck.classList.contains('grab'); cur.classList.toggle('on', on); body.toggle('cur', on) };
+  const move = e => { mouse = e.pointerType === 'mouse'; cur.style.transform = `translate3d(${e.clientX}px,${e.clientY}px,0)`; const t = e.target.closest?.('.card,.pic,.ch .open,.tile .im') || null; over = t; show() };
+  addEventListener('pointermove', move, { passive: true }); addEventListener('pointerover', move, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { over = null; show() });
+  addEventListener('pointerdown', () => cur.classList.add('down')); addEventListener('pointerup', () => { cur.classList.remove('down'); show() });
+  addEventListener('click', () => requestAnimationFrame(show));
 }
 
 /* ---------- short film timeline ---------- */

@@ -114,12 +114,19 @@ body.playing #cue,body.playing #rail{opacity:0;pointer-events:none}
 .card img,.card video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:filter .3s}
 .card video{opacity:0;transition:opacity .3s}
 .card.live video{opacity:1}
-/* a play mark on the frames in front, so they read as films */
-.card .go{position:absolute;left:8px;bottom:8px;z-index:3;display:flex;align-items:center;height:30px;min-width:30px;background:var(--red);color:#fff;font-size:15px;font-weight:700;line-height:1;opacity:0;transition:opacity .3s}
-.card .go::before{content:"";margin-left:11px;border:6px solid transparent;border-left:10px solid #fff;border-right:0}
-.card .go b{max-width:0;overflow:hidden;transition:max-width .35s var(--out),padding .35s var(--out)}
-.card.front .go{opacity:1}
-@media(hover:hover){.card:hover .go{opacity:1}.card:hover .go b{max-width:60px;padding:0 11px 0 8px}}
+/* the frames in front run like clips in an edit: a live timecode in the corner and a line that fills as the film goes */
+.card .tcd{position:absolute;right:8px;bottom:9px;z-index:3;color:#fff;font-size:13px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:.02em;text-shadow:0 0 5px rgba(0,0,0,.75),0 1px 2px rgba(0,0,0,.7);opacity:0;transition:opacity .3s}
+.card .run{position:absolute;left:0;right:0;bottom:0;height:3px;z-index:3;background:rgba(255,255,255,.35);opacity:0;transition:opacity .3s}
+.card .run::before{content:"";position:absolute;inset:0;background:#fff;transform:scaleX(var(--k,0));transform-origin:0 0}
+.card.front .tcd,.card.front .run{opacity:1}.card.slim .tcd{opacity:0}
+/* over a film the pointer itself is the play button */
+#cur{position:fixed;left:0;top:0;z-index:45;width:68px;height:68px;margin:-34px 0 0 -34px;pointer-events:none;will-change:transform}
+#cur i{position:absolute;inset:0;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px #fff;transform:scale(0);transition:transform .35s var(--pop)}
+#cur i::before{content:"";position:absolute;left:27px;top:22px;border:12px solid transparent;border-left:19px solid #fff;border-right:0}
+#cur.on i{transform:none}#cur.on.down i{transform:scale(.82)}
+body.cur .card,body.cur .pic,body.cur .open,body.cur .tile .im{cursor:none}
+#deck.grab .card{cursor:grabbing}
+#top .stage{-webkit-user-select:none;user-select:none}
 .card::after{content:"";position:absolute;inset:0;background:#e0262c;mix-blend-mode:multiply;opacity:0;transition:opacity .3s}
 .card::before,.pic.b::before{content:"";position:absolute;inset:0;z-index:1;background:#5d0a0e;mix-blend-mode:lighten;opacity:0;transition:opacity .3s}
 .card::after,.pic.b::after{z-index:2}
